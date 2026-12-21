@@ -1,0 +1,109 @@
+// Gioco della vita di Conway nei due pannelli laterali.
+// Ogni pannello è un mondo a sé, chiuso su se stesso (toroidale). Si parte da organismi
+// noti piazzati a caso più qualche zuppa casuale; quando la popolazione cala o si ferma,
+// ne nasce uno nuovo, così l'animazione non muore mai.
+(() => {
+  const CELL = 8, SPEED = 9; // pixel per cella, generazioni al secondo
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // organismi in notazione a righe: "#" = viva
+  const ORG = [
+    [".#.", "..#", "###"],                                        // aliante
+    [".#..#", "#....", "#...#", "####."],                         // astronave leggera
+    [".##", "##.", ".#."],                                        // R-pentomino
+    [".#.....", "...#...", "##..###"],                            // ghianda
+    ["......#.", "##......", ".#...###"],                         // diehard
+    ["###.#", "#....", "...##", ".##.#", "#.#.#"],                // seme infinito 5x5
+    ["..###...###..", ".............", "#....#.#....#", "#....#.#....#", "#....#.#....#", "..###...###.."], // mezza pulsar
+    ["###", "#.#", "#.#", "...", "#.#", "#.#", "###"],            // pentadecathlon in germe
+    ["##.....", "##.....", ".......", "..###..", "..#.#..", "..###.."], // ibrido instabile
+    ["#.#", ".##", ".#."]                                         // aliante storto
+  ];
+
+  const shape = (rows) => {
+    let pts = [];
+    rows.forEach((r, y) => [...r].forEach((ch, x) => ch === "#" && pts.push([x, y])));
+    const rot = Math.random() * 4 | 0, fx = Math.random() < .5;
+    for (let i = 0; i < rot; i++) pts = pts.map(([x, y]) => [-y, x]);
+    if (fx) pts = pts.map(([x, y]) => [-x, y]);
+    return pts;
+  };
+
+  function World(cv) {
+    const ctx = cv.getContext("2d");
+    let W, H, a, b, fade, ink, gen = 0, quiet = 0, last = [];
+
+    const put = (x, y) => { a[((y % H + H) % H) * W + ((x % W + W) % W)] = 1; };
+    const organism = () => {
+      const x = Math.random() * W | 0, y = Math.random() * H | 0;
+      if (Math.random() < .25) { // zuppa casuale
+        const s = 5 + (Math.random() * 4 | 0);
+        for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) if (Math.random() < .42) put(x + i, y + j);
+      } else shape(ORG[Math.random() * ORG.length | 0]).forEach(([dx, dy]) => put(x + dx, y + dy));
+    };
+
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+      // stessa griglia di prima (es. la barra del browser sul telefono): non ricominciare da capo
+      if (a && Math.floor(r.width / CELL) === W && Math.floor(r.height / CELL) === H) return;
+      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      W = Math.max(4, Math.floor(r.width / CELL)); H = Math.max(4, Math.floor(r.height / CELL));
+      a = new Uint8Array(W * H); b = new Uint8Array(W * H); fade = new Float32Array(W * H);
+      const n = Math.max(3, Math.round(W * H / 260));
+      for (let i = 0; i < n; i++) organism();
+      ink = getComputedStyle(cv).color;
+    };
+
+    const step = () => {
+      let pop = 0, hash = 0;
+      for (let y = 0; y < H; y++) {
+        const up = ((y + H - 1) % H) * W, me = y * W, dn = ((y + 1) % H) * W;
+        for (let x = 0; x < W; x++) {
+          const l = (x + W - 1) % W, r = (x + 1) % W;
+          const n = a[up + l] + a[up + x] + a[up + r] + a[me + l] + a[me + r] + a[dn + l] + a[dn + x] + a[dn + r];
+          const v = n === 3 || (n === 2 && a[me + x]) ? 1 : 0;
+          b[me + x] = v;
+          if (v) { pop++; hash = (hash * 31 + me + x) | 0; }
+        }
+      }
+      [a, b] = [b, a]; gen++;
+      // ferma o in loop corto (periodo 1 o 2): conta come quiete
+      quiet = last.includes(hash) ? quiet + 1 : 0;
+      last = [hash, last[0]];
+      if (pop < W * H * .04 || quiet > 30 || gen % 90 === 0) { organism(); quiet = 0; }
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, W * CELL + CELL, H * CELL + CELL);
+      ctx.fillStyle = ink;
+      for (let i = 0; i < W * H; i++) {
+        fade[i] = a[i] ? 1 : fade[i] * .55; // le cellule morte svaniscono in pochi passi
+        if (fade[i] < .04) continue;
+        ctx.globalAlpha = a[i] ? 1 : fade[i] * .35;
+        ctx.fillRect((i % W) * CELL, (i / W | 0) * CELL, CELL - 1, CELL - 1);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    size();
+    return {size, step, draw, recolor: () => { ink = getComputedStyle(cv).color; draw(); }};
+  }
+
+  const worlds = [...document.querySelectorAll("canvas.life")].map(World);
+
+  if (still) { // movimento ridotto: un fotogramma fermo, già evoluto
+    worlds.forEach(w => { for (let i = 0; i < 40; i++) w.step(); w.draw(); });
+  } else {
+    let t0 = 0;
+    const loop = (t) => {
+      if (t - t0 > 1000 / SPEED) { t0 = t; worlds.forEach(w => { w.step(); w.draw(); }); }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  let rt;
+  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => worlds.forEach(w => { w.size(); w.draw(); }), 200); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => worlds.forEach(w => w.recolor()));
+})();

@@ -1,0 +1,55 @@
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:800;font-display:swap;src:url(fonts/inter-latin-800-normal.woff2) format("woff2")}
+
+/* stessa palette di TAO by Fragilia: fondo quasi bianco, testo nero */
+:root{color-scheme:light dark;
+--bg:light-dark(#fcfcfb,#141312);--ink:light-dark(#000000,#ece9e2);--soft:light-dark(#5e5e5c,#a39e94);
+--line:light-dark(#e8e8e5,#2b2926);--rule:light-dark(#000000,#ece9e2);
+--sea:light-dark(#efefec,#191816);--land:light-dark(#ffffff,#22201d);--border:light-dark(#dededa,#35322d);
+--cell:light-dark(#000000,#ece9e2);--side:clamp(120px,22vw,340px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{min-height:100vh;min-height:100dvh}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--ink);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* i due pannelli laterali con il gioco della vita */
+.life{position:fixed;top:0;height:100vh;height:100dvh;width:var(--side);display:block;color:var(--cell)}
+.life.l{left:0;border-right:1px solid var(--rule)}
+.life.r{right:0;border-left:1px solid var(--rule)}
+
+main{margin-inline:var(--side);padding:clamp(40px,9vh,96px) clamp(20px,4vw,56px) 48px;display:flex;flex-direction:column;align-items:center}
+.card{width:100%;max-width:520px}
+h1{font-size:clamp(36px,5vw,56px);line-height:1.04;font-weight:800;letter-spacing:-.03em;margin:0 0 6px}
+.where{color:var(--soft);margin:0 0 28px;display:flex;align-items:center;gap:8px}
+.where i{width:9px;height:9px;border-radius:50%;background:var(--ink)}
+dl{margin:0;border-top:1px solid var(--rule)}
+dl div{display:grid;grid-template-columns:80px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--soft);font-size:14px;padding-top:1px}
+dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+
+figure{margin:36px 0 0}
+figure svg{display:block;width:100%;height:auto;background:var(--sea);border:1px solid var(--border);border-radius:4px}
+.prv{fill:var(--land);stroke:var(--border);stroke-width:1.2;stroke-linejoin:round}
+.home{fill:var(--line);stroke:var(--ink);stroke-width:1}
+.plab{font:600 28px Inter,sans-serif;fill:var(--soft);letter-spacing:.04em}
+.pin circle{fill:var(--ink)}
+.pin .ring{fill:none;stroke:var(--ink);stroke-width:2;transform-box:fill-box;transform-origin:center;animation:ping 2.4s cubic-bezier(.2,.7,.2,1) infinite}
+.pin text{font:800 38px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:8px;stroke-linejoin:round}
+@keyframes ping{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}
+figcaption{margin-top:8px;font-size:13px;color:var(--soft)}
+
+/* su schermi stretti i pannelli diventano due fasce, sopra e sotto */
+@media (max-width:760px){
+  :root{--side:0px}
+  .life{position:static;flex:none;width:100%;height:84px;border:0}
+  .life.l{border-bottom:1px solid var(--rule)}
+  .life.r{border-top:1px solid var(--rule)}
+  body{display:flex;flex-direction:column}
+  main{flex:1;min-height:0;padding-top:36px}
+}
+@media (prefers-reduced-motion:reduce){.pin .ring{animation:none;opacity:.35;transform:scale(1.6)}}
