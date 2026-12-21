@@ -56,7 +56,7 @@ figcaption{margin-top:8px;font-size:13px;color:var(--soft)}
 
 /* l'animaletto a pixel accanto al nome: respira piano, sbatte le palpebre; al passaggio salta e fa un cuore */
 h1{display:flex;align-items:flex-end;gap:.32em;flex-wrap:wrap}
-.pal{--p:.068em;display:block;width:calc(15*var(--p));height:calc(17*var(--p));margin-bottom:.1em;cursor:pointer;outline-offset:4px;-webkit-tap-highlight-color:transparent}
+.pal{--p:.068em;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;width:calc(15*var(--p));height:calc(17*var(--p));margin-bottom:.1em;outline-offset:4px;-webkit-tap-highlight-color:transparent}
 .pal svg{display:block;width:100%;height:100%;overflow:visible}
 .pal .f{fill:#ffe37f}.pal .o,.pal .eye{fill:#000}
 .pal .fb{visibility:hidden}
@@ -67,13 +67,28 @@ h1{display:flex;align-items:flex-end;gap:.32em;flex-wrap:wrap}
 @keyframes blink{0%,91%,96%,100%{fill:#000}92%,95%{fill:#ffe37f}}
 .pal .heart{fill:var(--ink);opacity:0}
 .pal svg{transform-origin:50% 100%}
-.pal:hover svg,.pal:focus-visible svg,.pal.play svg{animation:hop .5s steps(5) infinite}
-.pal:hover .fa,.pal:focus-visible .fa,.pal.play .fa{animation:fa .5s steps(1) infinite}
-.pal:hover .fb,.pal:focus-visible .fb,.pal.play .fb{animation:fb .5s steps(1) infinite}
-.pal:hover .heart,.pal:focus-visible .heart,.pal.play .heart{animation:love 1s steps(6) infinite}
+.pal:is(:hover,:focus-visible,.play):not(.held,.fall,.walk) svg{animation:hop .5s steps(5) infinite}
+.pal:is(:hover,:focus-visible,.play):not(.held,.fall,.walk) .fa{animation:fa .5s steps(1) infinite}
+.pal:is(:hover,:focus-visible,.play):not(.held,.fall,.walk) .fb{animation:fb .5s steps(1) infinite}
+.pal:is(:hover,:focus-visible,.play):not(.held,.fall,.walk) .heart{animation:love 1s steps(6) infinite}
 @keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(calc(-4*var(--p)))}}
 @keyframes love{0%{opacity:0;transform:translateY(3px)}20%{opacity:1}100%{opacity:0;transform:translateY(-5px)}}
 @media (prefers-reduced-motion:reduce){
   .pal *,.pal svg{animation:none!important}
   .pal:hover .heart,.pal:focus-visible .heart{opacity:1}
 }
+
+/* presa per la collottola: si stira, chiude gli occhi contento, le zampe penzolano (movimento morbido, non a scatti) */
+.pal .fh{display:none}
+.pal.free{position:absolute;margin:0;z-index:5}
+.pal.held{cursor:grabbing}
+.pal:is(.held,.fall) .fa,.pal:is(.held,.fall) .fb,.pal:is(.held,.fall) .heart{display:none}
+.pal:is(.held,.fall) .fh{display:inline}
+.pal:is(.held,.fall,.walk) svg{animation:none!important}
+.pal:is(.held,.fall) svg{shape-rendering:geometricPrecision}
+.pal .leg{transform-box:fill-box;transform-origin:50% 0;transform:rotate(var(--leg,0deg))}
+/* a piedi verso casa: zampe svelte, e si gira dalla parte dove va */
+.pal.walk .fa{animation:fa .32s steps(1) infinite}.pal.walk .fb{animation:fb .32s steps(1) infinite}
+.pal.walk :is(.fa,.fb){transform:scaleX(var(--dir,1));transform-origin:7.5px 0}
+.pal.walk{z-index:-1} /* torna a casa passando dietro le lettere del nome */
+.pal-slot{display:block;flex:none;margin-bottom:.1em}
