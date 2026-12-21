@@ -53,3 +53,27 @@ figcaption{margin-top:8px;font-size:13px;color:var(--soft)}
   main{flex:1;min-height:0;padding-top:36px}
 }
 @media (prefers-reduced-motion:reduce){.pin .ring{animation:none;opacity:.35;transform:scale(1.6)}}
+
+/* l'animaletto a pixel accanto al nome: respira piano, sbatte le palpebre; al passaggio salta e fa un cuore */
+h1{display:flex;align-items:flex-end;gap:.32em;flex-wrap:wrap}
+.pal{--p:.068em;display:block;width:calc(15*var(--p));height:calc(17*var(--p));margin-bottom:.1em;cursor:pointer;outline-offset:4px;-webkit-tap-highlight-color:transparent}
+.pal svg{display:block;width:100%;height:100%;overflow:visible}
+.pal .f{fill:#ffe37f}.pal .o,.pal .eye{fill:#000}
+.pal .fb{visibility:hidden}
+.pal .fa{animation:fa 2.8s steps(1) infinite}.pal .fb{animation:fb 2.8s steps(1) infinite}
+@keyframes fa{0%,55%{visibility:visible}56%,100%{visibility:hidden}}
+@keyframes fb{0%,55%{visibility:hidden}56%,100%{visibility:visible}}
+.pal .eye{animation:blink 4.6s steps(1) infinite}
+@keyframes blink{0%,91%,96%,100%{fill:#000}92%,95%{fill:#ffe37f}}
+.pal .heart{fill:var(--ink);opacity:0}
+.pal svg{transform-origin:50% 100%}
+.pal:hover svg,.pal:focus-visible svg,.pal.play svg{animation:hop .5s steps(5) infinite}
+.pal:hover .fa,.pal:focus-visible .fa,.pal.play .fa{animation:fa .5s steps(1) infinite}
+.pal:hover .fb,.pal:focus-visible .fb,.pal.play .fb{animation:fb .5s steps(1) infinite}
+.pal:hover .heart,.pal:focus-visible .heart,.pal.play .heart{animation:love 1s steps(6) infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(calc(-4*var(--p)))}}
+@keyframes love{0%{opacity:0;transform:translateY(3px)}20%{opacity:1}100%{opacity:0;transform:translateY(-5px)}}
+@media (prefers-reduced-motion:reduce){
+  .pal *,.pal svg{animation:none!important}
+  .pal:hover .heart,.pal:focus-visible .heart{opacity:1}
+}
