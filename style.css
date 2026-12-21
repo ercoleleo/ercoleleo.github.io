@@ -56,15 +56,15 @@ figcaption{margin-top:8px;font-size:13px;color:var(--soft)}
 
 /* l'animaletto a pixel accanto al nome: respira piano, sbatte le palpebre; al passaggio salta e fa un cuore */
 h1{display:flex;align-items:flex-end;gap:.32em;flex-wrap:wrap}
-.pal{--p:.068em;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;width:calc(15*var(--p));height:calc(17*var(--p));margin-bottom:.1em;outline-offset:4px;-webkit-tap-highlight-color:transparent}
+.pal{--p:calc(.068em*var(--k,1));display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;width:calc(15*var(--p));height:calc(17*var(--p));margin-bottom:.1em;outline-offset:4px;-webkit-tap-highlight-color:transparent}
 .pal svg{display:block;width:100%;height:100%;overflow:visible}
-.pal .f{fill:#ffe37f}.pal .o,.pal .eye{fill:#000}
+.pal .f{fill:var(--body,#ffe37f)}.pal .o,.pal .eye{fill:#000}
 .pal .fb{visibility:hidden}
 .pal .fa{animation:fa 2.8s steps(1) infinite}.pal .fb{animation:fb 2.8s steps(1) infinite}
 @keyframes fa{0%,55%{visibility:visible}56%,100%{visibility:hidden}}
 @keyframes fb{0%,55%{visibility:hidden}56%,100%{visibility:visible}}
 .pal .eye{animation:blink 4.6s steps(1) infinite}
-@keyframes blink{0%,91%,96%,100%{fill:#000}92%,95%{fill:#ffe37f}}
+@keyframes blink{0%,91%,96%,100%{fill:#000}92%,95%{fill:var(--body,#ffe37f)}}
 .pal .heart{fill:var(--ink);opacity:0}
 .pal svg{transform-origin:50% 100%}
 .pal:is(:hover,:focus-visible,.play):not(.held,.fall,.walk) svg{animation:hop .5s steps(5) infinite}
@@ -92,3 +92,5 @@ h1{display:flex;align-items:flex-end;gap:.32em;flex-wrap:wrap}
 .pal.walk :is(.fa,.fb){transform:scaleX(var(--dir,1));transform-origin:7.5px 0}
 .pal.walk{z-index:-1} /* torna a casa passando dietro le lettere del nome */
 .pal-slot{display:block;flex:none;margin-bottom:.1em}
+/* la divisione: i pixel dello sbuffo */
+.bit{position:absolute;z-index:6;pointer-events:none;image-rendering:pixelated}
