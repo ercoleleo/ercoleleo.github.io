@@ -17,43 +17,42 @@
   const skies = [];
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ---------- tavolozza: quindici colori ----------
+  // ---------- tavolozza: i sette colori scelti, più due viola profondi per contorni e ombre ----------
   const C = {
-    ink: "#2e2a45",   plum: "#574a6e",  dusk: "#8a86b4",  mist: "#b3aed0",  cream: "#f3ecd9",
-    sky: "#8fb0d4",   pale: "#bccfe3",  teal: "#3f7a6e",  leaf: "#6ea576",  spring: "#a9cf86",
-    rust: "#b55a3e",  amber: "#e3964a", gold: "#f2c766",  rose: "#e59aa6",  brown: "#6e4d58"
+    ink: "#2b1f5c",  plum: "#5b4bc4",                                    // ricavati dal viola, per il buio
+    dusk: "#8a7aff", mist: "#e672e0", rose: "#ff7bba", coral: "#ff9799",
+    amber: "#ffbb88", gold: "#ffdf8f", cream: "#ffffad"
   };
   const INK = C.ink;
   const P = {
-    far: [C.mist, C.pale], wood1: [C.dusk, C.mist], wood2: [C.plum, C.dusk],
-    autumn: [C.rust, C.amber, C.gold], green: [C.teal, C.leaf, C.spring],   // ombra, base, luce
-    bark: [C.plum, C.brown], grass: [C.teal, C.leaf, C.spring], soil: [C.brown, C.plum],
-    water: C.ink, glint: C.pale, drop: [C.pale, C.cream], heart: C.rose
+    far: [C.coral, C.amber], wood1: [C.rose, C.coral], wood2: [C.mist, C.rose],   // dal caldo lontano al freddo vicino
+    autumn: [C.coral, C.amber, C.gold], green: [C.plum, C.dusk, C.mist],         // ombra, base, luce
+    bark: [C.ink, C.plum], grass: [C.plum, C.dusk, C.mist], soil: [C.plum, C.ink],
+    water: C.ink, glint: C.gold, drop: [C.dusk, C.cream], heart: C.rose
   };
   // il cielo e la luce nelle quattro ore: bande del cielo (dall'alto), tinta della scena e sua forza
   const HOURS = {
-    giorno:   {sky: [C.sky, C.pale],           tint: C.cream, a: 0},
-    tramonto: {sky: [C.dusk, C.rose, C.amber], tint: C.amber, a: .22},
-    notte:    {sky: [C.ink, C.plum],           tint: C.ink,   a: .55},
-    alba:     {sky: [C.mist, C.rose, C.gold],  tint: C.rose,  a: .18}
+    giorno:   {sky: [C.amber, C.gold, C.cream], tint: C.cream, a: 0},
+    tramonto: {sky: [C.dusk, C.mist, C.rose],   tint: C.mist,  a: .2},
+    notte:    {sky: [C.ink, C.plum],            tint: C.ink,   a: .5},
+    alba:     {sky: [C.coral, C.amber, C.gold], tint: C.coral, a: .15}
   };
-  // il giro del giorno, in frazioni (dura DAY secondi): la mattina, il giorno, il tramonto, la notte, l'alba
   const DAY = 150;
   const KEYS = [[0, "giorno"], [.42, "giorno"], [.5, "tramonto"], [.57, "notte"], [.86, "notte"], [.93, "alba"], [1, "giorno"]];
   const NAMES = Object.keys(HOURS);
-  const COLORS = [C.gold, C.rose, C.spring, C.pale, C.mist, C.amber, C.cream];
+  const COLORS = [C.gold, C.rose, C.cream, C.dusk, C.mist, C.amber, C.coral];
   // i fiori: stesso disegno per tutti, L chiaro, M base, D ombra, K cuore
   const FLOWERS = [
-    {k: "margherita", h: [18, 27], c: {L: C.cream, M: C.mist, D: C.plum, K: C.gold},
+    {k: "margherita", h: [18, 27], c: {L: C.cream, M: C.gold, D: C.plum, K: C.amber},
       s: ["..L.L..", ".LLLLL.", "LLLKKLM", ".LKKKM.", "MLMKMMD", ".MMMMD.", "..M.D.."]},
-    {k: "papavero", h: [20, 31], c: {L: C.amber, M: C.rust, D: C.plum, K: C.ink},
+    {k: "papavero", h: [20, 31], c: {L: C.coral, M: C.rose, D: C.plum, K: C.ink},
       s: [".L...L.", "LLL.LLM", "LLMLMMM", "MMMKMMD", ".MDKDD.", "..DDD.."]},
-    {k: "tulipano", h: [14, 21], c: {L: C.cream, M: C.rose, D: C.plum},
+    {k: "tulipano", h: [14, 21], c: {L: C.cream, M: C.coral, D: C.mist},
       s: ["L.M.M", "LMMMM", "LMMMD", "MMMMD", ".MMD.", "..D.."]},
-    {k: "girasole", h: [32, 44], c: {L: C.gold, M: C.amber, D: C.plum, K: C.brown},
+    {k: "girasole", h: [32, 44], c: {L: C.gold, M: C.amber, D: C.plum, K: C.plum},
       s: ["..L.L..", ".LLLLM.", "LLKKKMM", ".LKKKM.", "LMKKKMD", ".MMMMD.", "..M.D.."]},
     {k: "lavanda", h: [20, 30], c: {L: C.mist, M: C.dusk, D: C.plum}, spike: true},
-    {k: "campanula", h: [16, 23], c: {L: C.pale, M: C.sky, D: C.plum}, bells: true},
+    {k: "campanula", h: [16, 23], c: {L: C.rose, M: C.mist, D: C.plum}, bells: true},
     {k: "alberello", h: [24, 34], tree: true}
   ];
   // l'animaletto della pagina, con la faccia a destra
@@ -140,7 +139,7 @@
       farG.fillStyle = x < vw * .1 ? P.far[1] : P.far[0];   // una faccia in luce, l'altra in ombra
       farG.fillRect(vx + x, top[x], 1, vb + 2 - top[x]);
     }
-    outline(farC, C.mist);
+    outline(farC, C.rose);
 
     // boschi: sagome piatte a grappoli, bordo in alto acceso, contorno più scuro della loro tinta
     const woods = (g, c, m, top, colors, seed, step, line) => {
@@ -163,8 +162,8 @@
       }
       outline(c, line);
     };
-    woods(wood1G, wood1C, 8, G - H * .15, P.wood1, 11, 5, C.plum);
-    woods(wood2G, wood2C, 14, G - H * .065, P.wood2, 23, 6, INK);
+    woods(wood1G, wood1C, 8, G - H * .15, P.wood1, 11, 5, C.mist);
+    woods(wood2G, wood2C, 14, G - H * .065, P.wood2, 23, 6, C.plum);
 
     // due alberi grandi a far da cornice, col contorno scuro
     treeC.width = W; treeC.height = H;
@@ -194,8 +193,8 @@
       const bw = Math.round(cw * (.35 + R() * .3)), bh = 4 + (R() * 5 | 0), bx = 3 + Math.round((cw - bw) * i / (n - 1)), by = 12 - bh;
       g.fillStyle = C.cream; g.fillRect(bx + 1, by, bw - 2, bh); g.fillRect(bx, by + 1, bw, bh - 1);
     }
-    g.fillStyle = C.mist; g.fillRect(3, 11, cw - 1, 1);
-    outline(c, C.mist);
+    g.fillStyle = C.gold; g.fillRect(3, 11, cw - 1, 1);
+    outline(c, C.amber);
     return c;
   }
 
@@ -242,8 +241,8 @@
       b.globalAlpha = 1; b.fillStyle = c; b.fillRect(x - 2, y - 1, 5, 3); b.fillRect(x - 1, y - 2, 3, 5);
     };
     const sun = (day + .1) % 1;                     // il sole sorge all'alba e tramonta al tramonto
-    if (sun < .65) arc(sun / .65, C.gold, C.cream);
-    if (day > .5 && day < .95) arc((day - .5) / .45, C.cream, C.pale);
+    if (sun < .65) arc(sun / .65, C.cream, C.coral);
+    if (day > .5 && day < .95) arc((day - .5) / .45, C.cream, C.dusk);
   }
 
   // ---------- il mondo (tela a parte, poi tinto dall'ora) ----------
@@ -421,7 +420,7 @@
   function drawFlies() {
     const open = plants.filter(p => p.bloom > .6 && !p.f.tree);
     if (light.night < .5 && flies.length < Math.min(3, open.length >> 1) && Math.random() < dt * .3)
-      flies.push({x: Math.random() < .5 ? -4 : W + 4, y: rnd(G * .4, G * .8), c: pick([C.cream, C.gold, C.rose]), to: null, wait: 0, ph: rnd(0, 6)});
+      flies.push({x: Math.random() < .5 ? -4 : W + 4, y: rnd(G * .4, G * .8), c: pick([C.cream, C.mist, C.dusk]), to: null, wait: 0, ph: rnd(0, 6)});
     if (light.night > .8) flies.length = 0;
     for (const f of flies) {
       if (!f.to || (f.wait -= dt) < -rnd(3, 6)) { f.to = pick(open) || null; f.wait = rnd(1.5, 3); }
@@ -569,7 +568,7 @@
     if (hover) return;
     const s = Math.max(2, S - 1);
     if (canS !== s) {
-      canS = s; const [c, g] = layer(18 * s, 12 * s), col = {"#": INK, h: C.pale, c: C.sky, d: C.dusk};
+      canS = s; const [c, g] = layer(18 * s, 12 * s), col = {"#": INK, h: C.mist, c: C.dusk, d: C.plum};
       CAN.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ".") { g.fillStyle = col[ch]; g.fillRect(x * s, y * s, s, s); } }));
       canImg = c;
     }
