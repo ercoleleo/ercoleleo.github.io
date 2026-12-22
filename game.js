@@ -32,6 +32,12 @@
     verde: "#48ad50", prato: "#8fc85b", lime: "#c3db63", limone: "#e4e16c",
     ocra: "#d1a654", ambra: "#c8893e", terracotta: "#bf6b42", mattone: "#b64335"
   };
+  // più quieta: ogni tinta perde un quarto del suo colore, verso il grigio della stessa luminosità
+  const MUTE = .27;
+  for (const k in T) {
+    const [r, g, b2] = [1, 3, 5].map(i => parseInt(T[k].slice(i, i + 2), 16)), l = .3 * r + .59 * g + .11 * b2;
+    T[k] = "#" + [r, g, b2].map(v => Math.round(v + (l - v) * MUTE).toString(16).padStart(2, "0")).join("");
+  }
   // le due scale, dal più scuro al più chiaro: servono a trovare la tinta vicina più chiara o più scura
   const SCALE = [
     [T.bluNotte, T.blu, T.petrolio, T.acqua, T.smeraldo, T.verde, T.prato, T.lime, T.limone],
@@ -80,17 +86,17 @@
   const COLORS = E.animaletti;
   // i fiori: stesso disegno per tutti, L luce, M base, D ombra (la tinta vicina più scura), K cuore
   const FLOWERS = [
-    {k: "margherita", h: [18, 27], c: {L: T.limone, M: T.ocra, D: T.ambra, K: T.terracotta},
-      s: ["..L.L..", ".LLLLL.", "LLLKKLM", ".LKKKM.", "MLMKMMD", ".MMMMD.", "..M.D.."]},
-    {k: "papavero", h: [20, 31], c: {L: T.mattone, M: T.rosso, D: T.cremisi, K: INK},
-      s: [".L...L.", "LLL.LLM", "LLMLMMM", "MMMKMMD", ".MDKDD.", "..DDD.."]},
-    {k: "tulipano", h: [14, 21], c: {L: T.terracotta, M: T.mattone, D: T.rosso},
-      s: ["L.M.M", "LMMMM", "LMMMD", "MMMMD", ".MMD.", "..D.."]},
-    {k: "girasole", h: [32, 44], c: {L: T.limone, M: T.ocra, D: T.ambra, K: T.prugna},
-      s: ["..L.L..", ".LLLLM.", "LLKKKMM", ".LKKKM.", "LMKKKMD", ".MMMMD.", "..M.D.."]},
-    {k: "lavanda", h: [20, 30], c: {L: T.vino, M: T.prugna, D: T.viola}, spike: true},
-    {k: "campanula", h: [16, 23], c: {L: T.acqua, M: T.petrolio, D: T.blu}, bells: true},
-    {k: "alberello", h: [24, 34], tree: true}
+    {k: "margherita", h: [12, 19], leaf: "small", c: {L: T.limone, M: T.lime, D: T.ocra, K: T.ambra},
+      s: ["..L..", ".LKM.", "LKKKM", ".MKD.", "..D.."]},
+    {k: "papavero", h: [14, 22], leaf: "small", c: {L: T.mattone, M: T.rosso, D: T.cremisi, K: INK},
+      s: ["L...M", "LLMMM", "LMKMD", ".MMD."]},
+    {k: "tulipano", h: [10, 15], leaf: "blade", c: {L: T.terracotta, M: T.mattone, D: T.rosso},
+      s: ["L.M", "LMM", "LMD", ".M."]},
+    {k: "girasole", h: [30, 42], leaf: "broad", c: {L: T.limone, M: T.ocra, D: T.ambra, K: T.prugna},
+      s: [".L.L.L.", "LLMMMMD", ".MKKKD.", "LMKKKMD", ".MKKKD.", "LMMMMDD", ".D.D.D."]},
+    {k: "lavanda", h: [16, 24], leaf: "blade", c: {L: T.vino, M: T.prugna, D: T.viola}, spike: true},
+    {k: "campanula", h: [13, 19], leaf: "small", c: {L: T.acqua, M: T.petrolio, D: T.blu}, bells: true},
+    {k: "alberello", h: [30, 42], tree: true}
   ];
   const ramp = e => [e.shade, e.base, e.light];
   // l'animaletto della pagina, con la faccia a destra
@@ -389,6 +395,7 @@
       if (d.y >= G - 1) {
         const x = Math.round(d.x);
         for (let k = -2; k <= 2; k++) if (wet[x + k] !== undefined) wet[x + k] = Math.min(1.4, wet[x + k] + (k ? .006 : .014));
+        water(x);
         if (Math.random() < .3) bits.push({x: d.x, y: G - 1, vx: rnd(-14, 14), vy: rnd(-30, -10), life: .3});
         drops.splice(i, 1); continue;
       }
@@ -404,41 +411,64 @@
     for (let x = 0; x < W; x++) wet[x] *= 1 - .035 * dt;   // la terra si asciuga piano (metà in circa 20 secondi)
   }
 
-  // ---------- piante: ognuna è un'immagine pronta col suo contorno, ridisegnata solo quando cresce ----------
+  // ---------- piante: crescono con l'acqua che bevono ----------
+  // Ogni goccia che cade vicino a una pianta le dà da bere; quello che beve diventa crescita, a scatti
+  // di un pixel che si vedono, e a ogni scatto la pianta fa un piccolo rimbalzo. Nella terra solo
+  // umida crescono piano piano; all'asciutto si fermano. Ognuna è un'immagine pronta col suo
+  // contorno, ridisegnata solo quando cambia.
   const treeZone = x => x < 26 || x > W - 26;
+  function newPlant(x, f) {
+    const hmax = Math.round(rnd(f.h[0], f.h[1])), leaves = [];
+    for (let y = 3; y < hmax - 4; y += (f.leaf === "broad" ? 5 : 4) + (Math.random() * 3 | 0)) leaves.push({y, side: leaves.length % 2 ? 1 : -1});
+    const [c, g] = layer(f.tree ? 30 : 17, hmax + 16);
+    return {x, f, hmax, g: 0, drink: 0, pop: 0, leaves, bloom: 0, seed: Math.random() * 1e9 | 0, cv: c, cx: g, key: "", ph: rnd(0, 6)};
+  }
   function sprout() {
     if (plants.length > W / 7) return;
     for (let tries = 0; tries < 3; tries++) {
       const x = 3 + (Math.random() * (W - 6) | 0);
-      if (wet[x] < .55 || Math.random() > dt * 4 || treeZone(x)) continue;
-      const f = Math.random() < .08 ? FLOWERS[6] : pick(FLOWERS.slice(0, 6));
-      if (plants.some(p => Math.abs(p.x - x) < (f.tree || p.f.tree ? 16 : 7))) continue;
-      const hmax = Math.round(rnd(f.h[0], f.h[1])), leaves = [];
-      for (let y = 4; y < hmax - 6; y += 5 + (Math.random() * 3 | 0)) leaves.push({y, side: leaves.length % 2 ? 1 : -1});
-      const [c, g] = layer(f.tree ? 26 : 17, hmax + 16);
-      plants.push({x, f, hmax, g: 0, leaves, bloom: 0, seed: Math.random() * 1e9 | 0, cv: c, cx: g, key: "", ph: rnd(0, 6)});
+      if (wet[x] < .45 || Math.random() > dt * 6 || treeZone(x)) continue;
+      const f = Math.random() < .1 ? FLOWERS[6] : pick(FLOWERS.slice(0, 6));
+      if (plants.some(p => Math.abs(p.x - x) < (f.tree || p.f.tree ? 16 : 6))) continue;
+      const p = newPlant(x, f); p.pop = 1; plants.push(p);
       return;
     }
   }
+  // una goccia arriva a terra in x: la beve la pianta lì vicino
+  function water(x) {
+    for (const p of plants) if (Math.abs(p.x - x) <= (p.f.tree ? 4 : 2)) p.drink = Math.min(1, p.drink + (p.f.tree ? .006 : .012));
+  }
+  const SPARK = [];
   function renderPlant(p) {
-    const g = p.cx, ox = p.cv.width >> 1, base = p.cv.height - 1;
+    const g = p.cx, ox = p.cv.width >> 1, base = p.cv.height - 1, SG = ramp(E.erba);
     g.clearRect(0, 0, p.cv.width, p.cv.height);
-    if (p.f.tree) { blockTree(g, ox, base, Math.round(p.hmax * .55 * Math.max(.2, p.g)), 16, 15, ramp(E.alberoVerde), p.seed, Math.max(.05, p.g)); outline(p.cv, E.alberoVerde.line); return; }
-    const h = Math.max(1, Math.round(p.hmax * Math.min(1, p.g / .85))), SG = ramp(E.erba);
-    if (h < 4) { g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h); px(g, ox - 1, base - h, SG[2]); px(g, ox + 1, base - h, SG[1]); outline(p.cv, INK); return; }
-    g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h);
-    for (const l of p.leaves) { // foglie a blocchetto: due pixel chiari sopra, base sotto
-      if (l.y > h - 3) continue;
-      const s = l.side, y = base - l.y, x0 = s > 0 ? ox + 1 : ox - 3;
-      g.fillStyle = SG[2]; g.fillRect(x0, y - 1, 3, 1); g.fillStyle = SG[1]; g.fillRect(x0, y, 3, 1);
+    if (p.f.tree) { renderTree(p, g, ox, base); outline(p.cv, E.alberoVerde.line); return; }
+    const f = p.f, h = Math.max(1, Math.round(p.hmax * Math.min(1, p.g / .85)));
+    // il germoglio: due foglioline a V
+    if (h < 5) {
+      g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h);
+      px(g, ox - 1, base - h, SG[2]); px(g, ox + 1, base - h, SG[1]); if (h > 2) { px(g, ox - 2, base - h - 1, SG[2]); px(g, ox + 2, base - h - 1, SG[1]); }
+      outline(p.cv, INK); return;
     }
-    const x = ox, y = base - h, f = p.f, c = f.c, o = p.g < 1 ? 0 : p.bloom;
+    // il gambo, un pixel, con la luce a sinistra nelle piante alte
+    g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h);
+    if (f.leaf === "broad") { g.fillStyle = SG[0]; g.fillRect(ox + 1, base - h + 3, 1, h - 3); }
+    // le foglie, in diagonale verso l'alto, più grandi man mano che la pianta cresce
+    const big = p.g > .5;
+    for (const l of p.leaves) {
+      if (l.y > h - 3) continue;
+      const s = l.side, y = base - l.y, L = (dx, dy, c) => px(g, ox + s * dx, y + dy, c);
+      if (f.leaf === "blade") { L(1, 0, SG[1]); L(1, -1, SG[1]); L(2, -2, SG[2]); if (big) L(2, -3, SG[2]); }
+      else if (f.leaf === "broad") { L(1, 0, SG[1]); L(2, 0, SG[1]); L(2, -1, SG[2]); L(3, -1, SG[1]); if (big) { L(3, -2, SG[2]); L(4, -2, SG[2]); L(2, 1, SG[0]); L(3, 0, SG[0]); } }
+      else { L(1, 0, SG[1]); L(2, -1, SG[2]); if (big) { L(1, -1, SG[1]); L(3, -2, SG[2]); } }
+    }
+    const x = ox, y = base - h, c = f.c, o = p.g < 1 ? 0 : p.bloom;
     if (p.g >= .85) {
-      if (o < .35) { px(g, x, y, SG[1]); px(g, x, y - 1, c.M); if (o > .15) px(g, x, y - 2, c.L); }   // bocciolo
+      if (o < .35) { px(g, x, y, SG[1]); px(g, x, y - 1, c.M); if (o > .15) { px(g, x - 1, y - 1, SG[2]); px(g, x + 1, y - 1, SG[1]); px(g, x, y - 2, c.L); } }   // il bocciolo
       else if (f.spike) { const n = o < .7 ? 4 : 7; for (let k = 0; k < n; k++) { px(g, x - 1, y - k, k % 3 === 0 ? c.D : c.M); px(g, x, y - k, c.L); px(g, x + 1, y - k, c.M); } px(g, x, y - n, c.L); }
       else if (f.bells) {
-        px(g, x + 1, y, SG[1]); px(g, x + 2, y + 1, SG[1]);
-        for (let k = 0; k < (o < .7 ? 2 : 3); k++) { const bx = x + 1 + k * 2, by = y + 2 + k; px(g, bx, by, c.L); px(g, bx - 1, by + 1, c.M); px(g, bx, by + 1, c.M); px(g, bx + 1, by + 1, c.D); }
+        px(g, x, y, SG[1]); px(g, x + 1, y - 1, SG[1]); px(g, x + 2, y - 1, SG[1]);
+        for (let k = 0; k < (o < .7 ? 2 : 3); k++) { const bx = x + 1 + k * 2 - 2, by = y + k * 2; px(g, bx, by, SG[1]); px(g, bx, by + 1, c.L); px(g, bx - 1, by + 2, c.M); px(g, bx, by + 2, c.M); px(g, bx + 1, by + 2, c.D); }
       } else {
         const s = f.s, half = o < .7, rows = half ? s.slice(1, -1) : s, sw = s[0].length, sx = x - (sw >> 1), sy = y - rows.length + (half ? 0 : 1);
         rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== "." && !(half && (i === 0 || i === sw - 1))) px(g, sx + i, sy + j, c[ch]); }));
@@ -446,23 +476,65 @@
     }
     outline(p.cv, INK);
   }
+  // l'alberello: prima un germoglio, poi un fusto con rametti e ciuffi di foglie alterni, infine la chioma
+  function renderTree(p, g, ox, base) {
+    const SG = ramp(E.alberoVerde), gr = p.g, th = Math.max(2, Math.round(p.hmax * .6 * gr));
+    if (gr < .15) { g.fillStyle = E.tronco.light; g.fillRect(ox, base - th + 1, 1, th); px(g, ox - 1, base - th, SG[2]); px(g, ox + 1, base - th, SG[1]); px(g, ox + 2, base - th - 1, SG[2]); return; }
+    const tw = gr > .55 ? 2 : 1;
+    g.fillStyle = E.tronco.light; g.fillRect(ox, base - th + 1, tw, th);
+    if (tw > 1) { g.fillStyle = E.tronco.shade; g.fillRect(ox + 1, base - th + 1, 1, th); px(g, ox - 1, base, E.tronco.light); px(g, ox + 2, base, E.tronco.shade); }
+    // rametti con un ciuffo di foglie, alterni, lungo il fusto
+    for (let y = base - 5, k = 0; y > base - th + 4; y -= 4, k++) {
+      const s = k % 2 ? 1 : -1, bx = s > 0 ? ox + tw : ox - 1;
+      px(g, bx, y, E.tronco.light); px(g, bx + s, y - 1, E.tronco.light);
+      const lx = bx + s * 2;
+      g.fillStyle = SG[1]; g.fillRect(Math.min(lx, lx + s * 2), y - 3, 3, 2); g.fillStyle = SG[2]; g.fillRect(Math.min(lx, lx + s * 2), y - 3, 3, 1);
+    }
+    // la chioma in cima, a blocchi come gli alberi grandi
+    const cw = Math.round(6 + 14 * gr), chh = Math.round(5 + 10 * gr), top = base - th;
+    for (let i = 0; i < 2; i++) {
+      const bw = Math.round(cw * (1 - i * .3)), bh = Math.round(chh * .55), by = Math.round(top - i * chh * .4 - bh / 2), bx = Math.round(ox + tw / 2 - bw / 2);
+      const r = Math.min(2, bh >> 1);
+      for (let yy = 0; yy < bh; yy++) { const ins = yy < r ? r - yy : yy >= bh - r ? yy - (bh - r - 1) : 0; g.fillStyle = yy < 2 ? SG[2] : yy >= bh - 2 ? SG[0] : SG[1]; g.fillRect(bx + ins, by + yy, bw - ins * 2, 1); }
+    }
+  }
   function drawPlants() {
     const pg = seg(.55, .95, true);
     if (pg < .01) return;
     w.save(); w.translate(0, G + 2); w.scale(1, pg); w.translate(0, -G - 2);   // in entrata spuntano tutte insieme
     for (const p of plants) {
-      const m = Math.min(1, wet[p.x] * 1.6);
-      if (p.g < 1) p.g = Math.min(1, p.g + dt * (p.f.tree ? .03 : .055) * m);
-      else p.bloom = Math.min(1, p.bloom + dt * .5 * Math.max(.3, m));
-      const key = p.f.tree ? Math.round(p.g * 12) : Math.round(p.hmax * Math.min(1, p.g / .85)) + "|" + (p.g < .85 ? 0 : p.g < 1 ? 1 : p.bloom < .35 ? (p.bloom > .15 ? 2 : 1) : p.bloom < .7 ? 3 : 4);
-      if (key !== p.key) { p.key = key; renderPlant(p); }
-      const X = p.x - (p.cv.width >> 1), Y = G - p.cv.height + 2, ch = p.cv.height;
-      // la brezza: la metà alta ondeggia di un pixel, a scatti, la metà bassa resta ferma
-      const cut = Math.round(ch * .5), sway = calm || p.f.tree ? 0 : Math.round(Math.sin(t * 1.1 + p.ph) * 1.2);
-      w.drawImage(p.cv, 0, cut, p.cv.width, ch - cut, X, Y + cut, p.cv.width, ch - cut);
-      w.drawImage(p.cv, 0, 0, p.cv.width, cut, X + sway, Y, p.cv.width, cut);
+      // quello che ha bevuto diventa crescita (svelta); la terra umida da sola le fa crescere appena
+      const sip = Math.min(p.drink, dt * 1.2); p.drink -= sip;
+      const soil = Math.min(1, wet[p.x] * 1.4) * dt * (p.f.tree ? .004 : .01);
+      const grow = sip * (p.f.tree ? .55 : 1.1) + soil;
+      if (p.g < 1) p.g = Math.min(1, p.g + grow);
+      else p.bloom = Math.min(1, p.bloom + grow * 1.4);
+      const key = p.f.tree ? Math.round(p.g * 24) : Math.round(p.hmax * Math.min(1, p.g / .85)) + "|" + (p.g > .5) + "|" + (p.g < .85 ? 0 : p.g < 1 ? 1 : p.bloom < .35 ? (p.bloom > .15 ? 2 : 1) : p.bloom < .7 ? 3 : 4);
+      if (key !== p.key) {
+        if (p.key && grow > 0) { p.pop = 1; if (Math.random() < .5) SPARK.push({x: p.x + rnd(-3, 3), y: G - Math.min(p.hmax, p.hmax * p.g) - rnd(0, 4), life: .5}); }
+        p.key = key; renderPlant(p);
+      }
+      p.pop = Math.max(0, p.pop - dt * 4);
+      const X = p.x - (p.cv.width >> 1), Y = G - p.cv.height + 2, ch = p.cv.height, cw = p.cv.width;
+      // a ogni scatto un piccolo rimbalzo: si allunga di un pixel o due e torna giù
+      const st = p.pop > 0 ? Math.round(Math.sin(p.pop * Math.PI) * Math.min(3, ch * .08)) : 0;
+      // la brezza: la metà alta ondeggia di un pixel, a scatti; mentre beve ondeggia un po' di più
+      const cut = Math.round(ch * .5), drinking = p.drink > .02;
+      const sway = calm || p.f.tree ? 0 : Math.round(Math.sin(t * (drinking ? 5 : 1.1) + p.ph) * (drinking ? 1.6 : 1.2));
+      w.drawImage(p.cv, 0, cut, cw, ch - cut, X, Y + cut, cw, ch - cut);
+      w.drawImage(p.cv, 0, 0, cw, cut, X + sway, Y - st, cw, cut + st);
     }
     w.restore();
+    // scintille di crescita
+    w.fillStyle = E.lucciole.core;
+    for (let i = SPARK.length - 1; i >= 0; i--) {
+      const k = SPARK[i]; k.life -= dt; k.y -= dt * 8;
+      if (k.life <= 0) { SPARK.splice(i, 1); continue; }
+      const x = Math.round(k.x), y = Math.round(k.y);
+      w.globalAlpha = Math.min(1, k.life * 3); w.fillRect(x, y, 1, 1);
+      if (k.life > .3) { w.fillRect(x - 1, y, 3, 1); w.fillRect(x, y - 1, 1, 3); }
+    }
+    w.globalAlpha = 1;
   }
 
   // ---------- farfalle: arrivano di giorno, quando ci sono fiori aperti ----------
@@ -517,10 +589,46 @@
   function newPal(color, k) {
     return {color, k, fx: rnd(30, W - 30), fy: G, dir: Math.random() < .5 ? 1 : -1, mode: "idle", timer: rnd(.5, 2),
             tx: 0, step: 0, blink: rnd(2, 5), ang: 0, va: 0, leg: 0, vl: 0, st: 1, vs: 0, sq: 0, vy: 0, vx: 0,
-            shake: 0, heart: 0, px: 0, pvx: 0, svx: 0, press: 0, sqz: 0, vz: 0};
+            shake: 0, heart: 0, px: 0, pvx: 0, svx: 0, press: 0, sqz: 0, vz: 0,
+            on: null, dx: 0, above: 0, wsq: 0, tilt: 0, ph: rnd(0, 6)};
   }
   const unit = p => Math.max(2, Math.round(S * p.k));
 
+  // ---------- la torre: gli animaletti si possono impilare ----------
+  // Lasciato cadere sulla testa di un altro, un animaletto ci resta sopra. Più la torre è alta più
+  // dondola (ogni piano oscilla un po' più di quello sotto), e chi sta in basso si schiaccia sotto il
+  // peso. Se il piano di sopra finisce troppo fuori dal piano di sotto, la torre crolla da lì in su.
+  const standing = q => !(q.wait > 0) && (q.mode === "idle" || q.mode === "walk" || q.mode === "smell" || q.mode === "stack");
+  const carries = (p, q) => { for (let b2 = q; b2; b2 = b2.on) if (b2 === p) return true; return false; };   // q sta (anche indirettamente) sopra p?
+  const bodySY = q => Math.max(.5, (1 - q.sq * .25 - q.sqz * .38) * (1 - q.wsq));
+  const headY = q => q.fy - 9 * unit(q) / S * bodySY(q) + 1 / S;
+  function tower() {
+    for (const p of pals) p.above = 0;
+    for (const p of pals) if (p.mode === "stack") {
+      if (!p.on || !standing(p.on) || !pals.includes(p.on)) { p.mode = "fall"; p.on = null; p.vy = -60; p.vx = rnd(-25, 25); p.va = rnd(-3, 3); continue; }
+      for (let b2 = p.on; b2; b2 = b2.mode === "stack" ? b2.on : null) b2.above++;
+    }
+    // il peso: chi ha più piani sopra si schiaccia di più
+    for (const p of pals) p.wsq += ((calm ? 0 : Math.min(.32, p.above * .075)) - p.wsq) * Math.min(1, dt * 8);
+    const done = new Set();
+    const place = p => {
+      if (done.has(p)) return; done.add(p);
+      if (p.mode !== "stack") { p.tilt += (0 - p.tilt) * Math.min(1, dt * 6); return; }
+      place(p.on);
+      let root = p.on, level = 1; while (root.mode === "stack") { root = root.on; level++; }
+      const n = root.above + 1;                              // quanti piani ha la torre intera
+      const sway = calm ? 0 : Math.sin(t * (2.6 - n * .12) + root.ph) * .22 * Math.pow(n - 1, 1.35) * Math.min(level, 3) / 3;
+      p.fx = p.on.fx + p.dx + sway; p.fy = headY(p.on);
+      p.tilt = (p.fx - p.on.fx) * .045 + p.on.tilt * .6;
+      p.dir = p.on.dir;
+      // troppo sbilanciato rispetto al piano sotto: si cade (con chi c'è sopra)
+      if (Math.abs(p.fx - p.on.fx) > 7.5 * unit(p.on) / S * .78) {
+        const side = Math.sign(p.fx - p.on.fx) || 1;
+        p.mode = "fall"; p.on = null; p.vy = -rnd(50, 110); p.vx = side * rnd(25, 55); p.va = side * rnd(3, 6); p.heart = 0;
+      }
+    };
+    pals.forEach(place);
+  }
   function think(p) {
     if (p.wait > 0) { p.wait -= dt; return; }       // ancora in cielo, aspetta il suo turno per scendere
     p.blink -= dt; if (p.blink < -.12) p.blink = rnd(2.5, 5.5);
@@ -530,8 +638,16 @@
       p.vy += 900 * dt; p.fy += p.vy * dt; p.fx = Math.min(W - 8, Math.max(8, p.fx + p.vx * dt));
       p.va += (-p.ang * 30 - p.va * 3) * dt; p.ang += p.va * dt;
       p.st += (1 - p.st) * 8 * dt; p.leg *= 1 - 8 * dt;
+      if (p.vy > 0) {   // cadendo su un altro animaletto, ci resta sopra
+        const q = pals.find(q => q !== p && standing(q) && !carries(p, q) && !pals.some(o => o.on === q && o.mode === "stack") && Math.abs(p.fx - q.fx) < (7.5 * unit(q) + 4 * unit(p)) / S && p.fy >= headY(q) && p.fy - p.vy * dt <= headY(q) + 1);
+        if (q) { p.mode = "stack"; p.on = q; p.dx = p.fx - q.fx; p.fy = headY(q); p.vy = 0; p.vx = 0; p.sq = calm ? 0 : .8; p.ang = 0; p.va = 0; for (let b2 = q; b2; b2 = b2.on) b2.sq = Math.max(b2.sq, .5); return; }
+      }
       if (p.vy > 0 && p.fy >= G) { p.fy = G; p.vy = 0; p.sq = calm ? 0 : 1; p.mode = "idle"; p.timer = rnd(.6, 1.4); }
       return;
+    }
+    if (p.mode === "stack") { p.ang *= 1 - 10 * dt; p.st += (1 - p.st) * 10 * dt; p.leg *= 1 - 10 * dt; return; }   // la posizione la decide la torre
+    if (p.above > 0) {   // chi porta qualcuno sulla schiena sta fermo
+      p.ang *= 1 - 10 * dt; p.st += (1 - p.st) * 10 * dt; if (p.mode === "walk") p.mode = "idle"; p.timer = Math.max(p.timer, 1);
     }
     p.ang *= 1 - 10 * dt; p.st += (1 - p.st) * 10 * dt; p.leg *= 1 - 10 * dt;
     if (Math.abs(p.ang) < .002) p.ang = 0; if (Math.abs(p.st - 1) < .002) p.st = 1;
@@ -575,11 +691,12 @@
     ctx.save();
     if (mirror) { ctx.translate(0, 2 * WL * S); ctx.scale(1, -1); ctx.globalAlpha = .8; }   // capovolto attorno al pelo dell'acqua
     ctx.translate(Math.round(p.fx * S - 7.5 * u + shx), Math.round(p.fy * S - 9 * u));
-    if (p.ang || p.st !== 1 || p.sq > .01 || p.sqz > .01) {
+    if (p.tilt && Math.abs(p.tilt) > .002) { ctx.translate(7.5 * u, 9 * u); ctx.rotate(p.tilt); ctx.translate(-7.5 * u, -9 * u); }   // in torre: dondola sui piedi
+    if (p.ang || p.st !== 1 || p.sq > .01 || p.sqz > .01 || p.wsq > .01) {
       const pvx = (p.dir > 0 ? 8 : 7) * u;
       ctx.translate(pvx, 0); ctx.rotate(p.ang); ctx.scale(1, p.st); ctx.translate(-pvx, 0);
-      const sx = 1 + p.sq * .25 + p.sqz * .4, sy = 1 - p.sq * .25 - p.sqz * .38;
-      ctx.translate(7.5 * u, 9 * u); ctx.scale(sx, Math.max(.5, sy)); ctx.translate(-7.5 * u, -9 * u);
+      const sx = (1 + p.sq * .25 + p.sqz * .4) * (1 + p.wsq * .55), sy = bodySY(p);
+      ctx.translate(7.5 * u, 9 * u); ctx.scale(sx, sy); ctx.translate(-7.5 * u, -9 * u);
     }
     if (p.dir < 0) { ctx.translate(15 * u, 0); ctx.scale(-1, 1); }
     ctx.drawImage(mirror ? sp.dark : lit(sp.img), 0, -u);
@@ -604,7 +721,7 @@
     const list = window.PENSIERI || ["zzzz..."];
     if ((nextThought -= dt) < 0) {
       nextThought = rnd(6, 13);
-      const free = pals.filter(p => !p.say && !(p.wait > 0) && (p.mode === "idle" || p.mode === "smell" || p.mode === "walk"));
+      const free = pals.filter(p => !p.say && !(p.wait > 0) && (p.mode === "idle" || p.mode === "smell" || p.mode === "walk" || p.mode === "stack"));
       if (free.length) { const text = pick(list); pick(free).say = {text, t: 0, life: 1.2 + text.length * .055 + 2.2}; }
     }
     const fs = Math.max(11, Math.round(S * 3));
@@ -636,13 +753,16 @@
       ctx.globalAlpha = 1;
     }
   }
-  function palAt(x, y) { // x, y in px dello schermo
+  function palAt(x, y) { // x, y in px dello schermo; in una torre prende quello più in alto sotto il dito
+    let best = null;
     for (let i = pals.length - 1; i >= 0; i--) {
       const p = pals[i], u = unit(p);
       if (p.wait > 0) continue;
-      if (Math.abs(x - p.fx * S) < 8.5 * u && y < p.fy * S + u && y > p.fy * S - 10.5 * u) return p;
+      if (Math.abs(x - p.fx * S) < 8.5 * u && y < p.fy * S + u && y > p.fy * S - 10.5 * u && (!best || p.fy < best.fy)) best = p;
     }
+    return best;
   }
+
 
   // ---------- l'annaffiatoio (il cursore), anche lui un'immagine pronta ----------
   const CAN = [
@@ -673,7 +793,7 @@
     hour(); pour(); sprout();
     drawSky(); drawWorld(); drawGlow(); drawWater();
     ctx.drawImage(buf, 0, 0, W * S, H * S);
-    pals.forEach(think);
+    pals.forEach(think); tower();
     ctx.save(); ctx.beginPath(); ctx.rect(0, WL * S, W * S, (H - WL) * S); ctx.clip();
     pals.forEach(p => { if (p.mode !== "held" && !(p.wait > 0)) drawPal(p, true); });
     ctx.restore();
@@ -688,7 +808,7 @@
   cv.addEventListener("pointerdown", e => {
     pos(e); ptr.in = true; ptr.down = true; cv.setPointerCapture(e.pointerId); e.preventDefault();
     const p = palAt(ptr.x, ptr.y);
-    if (p) { held = p; p.mode = "held"; p.va = 0; p.vs = calm ? 0 : 3; p.px = p.pvx = ptr.x; p.svx = 0; follow(p); cv.style.cursor = "grabbing"; }
+    if (p) { held = p; p.on = null; p.tilt = 0; p.mode = "held"; p.va = 0; p.vs = calm ? 0 : 3; p.px = p.pvx = ptr.x; p.svx = 0; follow(p); cv.style.cursor = "grabbing"; }
   });
   cv.addEventListener("pointermove", e => { pos(e); ptr.in = true; if (held) { held.px = ptr.x; follow(held); } });
   const up = () => {
@@ -737,6 +857,6 @@
   function close() { running = false; cancelAnimationFrame(raf); raf = 0; held = null; ptr.down = false; ptr.in = false; }
   new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (running && r.width && Math.round(r.width) !== lastW) { lastW = Math.round(r.width); resize(); } }).observe(cv);
   // in sola lettura, per i test: dove sono gli animaletti, e un modo per vedere un'ora precisa
-  window.Prato = {open, close, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode, sqz: +p.sqz.toFixed(2), vy: Math.round(p.vy)})); },
+  window.Prato = {open, close, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode, above: p.above, sqz: +p.sqz.toFixed(2), vy: Math.round(p.vy)})); },
                   set ora(v) { day = v; }};
 })();

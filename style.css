@@ -50,7 +50,7 @@ figcaption{margin-top:8px;font-size:13px;color:var(--soft)}
 /* su schermi stretti i pannelli diventano due fasce, sopra e sotto */
 @media (max-width:760px){
   :root,html.playing{--side-to:0px}
-  .life{position:static;flex:none;width:100%;height:var(--strip);border:0}
+  .life,.life.l,.life.r{position:static;flex:none;width:100%;height:var(--strip);border:0}
   .life.l{border-bottom:1px solid var(--rule)}
   .life.r{border-top:1px solid var(--rule)}
   body{display:flex;flex-direction:column}
