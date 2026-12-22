@@ -67,12 +67,12 @@
     annaffiatoio:{light: T.ocra, base: T.ambra, shade: T.terracotta, line: INK},    // rame
     animaletti:  [T.limone, T.lime, T.prato, T.ocra, T.ambra, T.terracotta, T.acqua]
   };
-  // l'ora del giorno: il cielo (bande dall'alto) e la luce che tinge la scena, con la sua forza
+  // l'ora del giorno: il cielo (una tinta sola, piatta) e la luce che tinge la scena, con la sua forza
   const HOURS = {
-    giorno:   {sky: [T.blu, T.petrolio, T.acqua],      tint: T.limone,     a: 0},
-    tramonto: {sky: [T.prugna, T.rosso, T.ambra],      tint: T.terracotta, a: .22},
-    notte:    {sky: [T.notte, T.inchiostro, T.bluNotte], tint: T.inchiostro, a: .5},
-    alba:     {sky: [T.bluNotte, T.vino, T.ocra],      tint: T.ambra,      a: .15}
+    giorno:   {sky: T.petrolio,      tint: T.limone,     a: 0},
+    tramonto: {sky: T.vino,      tint: T.terracotta, a: .22},
+    notte:    {sky: T.notte, tint: T.inchiostro, a: .5},
+    alba:     {sky: T.viola,      tint: T.ambra,      a: .15}
   };
   const DAY = 150;
   const KEYS = [[0, "giorno"], [.42, "giorno"], [.5, "tramonto"], [.57, "notte"], [.86, "notte"], [.93, "alba"], [1, "giorno"]];
@@ -153,11 +153,11 @@
 
   // ---------- gli strati fermi, disegnati una volta per misura ----------
   function paintLayers() {
-    // i cieli delle quattro ore: bande piatte
+    // i cieli delle quattro ore: una tinta piatta ciascuno
     skies.length = 0;
     for (const n of NAMES) {
-      const [c, g] = layer(W, H), cols = HOURS[n].sky, cuts = cols.length === 2 ? [0, .55, 1] : [0, .4, .72, 1];
-      cols.forEach((col, i) => { g.fillStyle = col; const y0 = Math.round(cuts[i] * WL), y1 = i === cols.length - 1 ? H : Math.round(cuts[i + 1] * WL); g.fillRect(0, y0, W, y1 - y0); });
+      const [c, g] = layer(W, H);
+      g.fillStyle = HOURS[n].sky; g.fillRect(0, 0, W, H);
       skies.push(c);
     }
 
