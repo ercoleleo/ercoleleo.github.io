@@ -15,37 +15,42 @@
   const [treeC, treeG] = layer(), [bankC, bankG] = layer(), [reflC, reflG] = layer();
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ---------- tavolozza: poche tinte ----------
-  const INK = "#2e2a45";
-  const P = {
-    sky: ["#7fa3c9", "#a3bfd8", "#cdd8dc"],
-    cloud: ["#b7c0d6", "#e4e0d6", "#f6f0e0"],
-    haze: ["#a8aed2", "#bcc3dc"],
-    wood1: ["#8c93c0", "#9ea6cc"],
-    wood2: ["#55547f", "#6b6c9b"],
-    autumn: [INK, "#a54d3e", "#df8a3e", "#f2bf63"],
-    teal: [INK, "#356a66", "#58a07f", "#93c78f"],
-    bark: ["#4c3550", "#7a5458"],
-    grass: ["#3f7d5f", "#5f9c62", "#8fc06c"],
-    soil: ["#5a4155", "#45314f"], wet: "#2e2240",
-    water: "#2d2f5c", glint: "#b9cfe6", mote: "#f6efd2",
-    drop: ["#9cc0e3", "#d9e8f0"], heart: "#ef8a9a"
+  // ---------- tavolozza: quindici colori, e niente fuori da qui ----------
+  // Ogni disegno segue la stessa regola: un tono base, uno più chiaro verso l'alto a sinistra,
+  // il prugna per l'ombra; l'indaco solo per i contorni degli animaletti e dell'annaffiatoio.
+  const C = {
+    ink: "#2e2a45",   plum: "#574a6e",  dusk: "#8a86b4",  mist: "#b3aed0",  cream: "#f3ecd9",
+    sky: "#8fb0d4",   pale: "#bccfe3",  teal: "#3f7a6e",  leaf: "#6ea576",  spring: "#a9cf86",
+    rust: "#b55a3e",  amber: "#e3964a", gold: "#f2c766",  rose: "#e59aa6",  brown: "#6e4d58"
   };
-  const COLORS = ["#f0d27a", "#eea0a6", "#8fcaa5", "#9cc0e3", "#b9a8de", "#efa57c", "#c9d97c"];
-  // gli sprite dei fiori: L chiaro, M medio, D ombra, C cuore
+  const INK = C.ink;
+  const P = {
+    sky: [C.sky, C.pale],
+    cloud: [C.mist, C.cream],
+    far: [C.mist, C.pale],                     // colline lontane e Vesuvio: ombra, luce
+    wood1: [C.dusk, C.mist],
+    wood2: [C.plum, C.dusk],
+    autumn: [C.plum, C.rust, C.amber, C.gold],   // alberi: ombra, base, luce, luce piena
+    green: [C.plum, C.teal, C.leaf, C.spring],
+    bark: [C.plum, C.brown],
+    grass: [C.teal, C.leaf, C.spring],
+    soil: [C.brown, C.plum], wet: C.ink,
+    water: C.ink, glint: C.pale, mote: C.cream,
+    drop: [C.pale, C.cream], heart: C.rose, light: C.cream
+  };
+  const COLORS = [C.gold, C.rose, C.spring, C.pale, C.mist, C.amber, C.cream];
+  // i fiori: stesso disegno per tutti, L chiaro, M base, D ombra (sempre prugna), K cuore
   const FLOWERS = [
-    {k: "margherita", h: [18, 27], c: {L: "#f6efdc", M: "#d9d4d3", D: "#a9a7c4", C: "#f0b850"},
-      s: ["..L.L..", ".LLLLL.", "LLLCCLL", ".LCCCL.", "MLLCCMM", ".MMMMM.", "..M.M.."]},
-    {k: "papavero", h: [20, 31], c: {L: "#f39070", M: "#d9573f", D: "#8e3f45", C: INK},
-      s: [".L...L.", "LLL.LLL", "LLMLMLM", "MMMCMMD", ".MDCDD.", "..DDD.."]},
-    {k: "tulipano", h: [14, 21], c: {L: "#f5b3bd", M: "#e0849a", D: "#a4567a"},
-      s: ["L.L.M", "LLLMM", "LLMMD", "LMMMD", ".MMD.", "..D.."]},
-    {k: "girasole", h: [34, 48], c: {L: "#f8d673", M: "#e5a640", D: "#b4693a", C: "#6d4a4a"},
-      s: ["...L.L...", ".LLLLLLM.", ".LLCCCMM.", "LLCCCCCMM", ".LCCCCCM.", "LLCCCCCMM", ".MMCCCMD.", ".MMMMMMD.", "...M.D..."]},
-    {k: "cosmea", h: [20, 28], c: {L: "#f8c6dc", M: "#e293bb", D: "#a75f8f", C: "#f0b850"},
-      s: [".L...L.", "LLL.LMM", ".LLCMM.", "..CCC..", ".MMCDD.", "MMD.DDD", ".D...D."]},
-    {k: "lavanda", h: [20, 30], c: {L: "#c1b3ea", M: "#9585cc", D: "#625a98"}, spike: true},
-    {k: "campanula", h: [16, 23], c: {L: "#b0c6f0", M: "#8199d8", D: "#56609e"}, bells: true},
+    {k: "margherita", h: [18, 27], c: {L: C.cream, M: C.mist, D: C.plum, K: C.gold},
+      s: ["..L.L..", ".LLLLL.", "LLLKKLM", ".LKKKM.", "MLMKMMD", ".MMMMD.", "..M.D.."]},
+    {k: "papavero", h: [20, 31], c: {L: C.amber, M: C.rust, D: C.plum, K: C.ink},
+      s: [".L...L.", "LLL.LLM", "LLMLMMM", "MMMKMMD", ".MDKDD.", "..DDD.."]},
+    {k: "tulipano", h: [14, 21], c: {L: C.cream, M: C.rose, D: C.plum},
+      s: ["L.M.M", "LMMMM", "LMMMD", "MMMMD", ".MMD.", "..D.."]},
+    {k: "girasole", h: [32, 44], c: {L: C.gold, M: C.amber, D: C.plum, K: C.brown},
+      s: ["..L.L..", ".LLLLM.", "LLKKKMM", ".LKKKM.", "LMKKKMD", ".MMMMD.", "..M.D.."]},
+    {k: "lavanda", h: [20, 30], c: {L: C.mist, M: C.dusk, D: C.plum}, spike: true},
+    {k: "campanula", h: [16, 23], c: {L: C.pale, M: C.sky, D: C.plum}, bells: true},
     {k: "alberello", h: [24, 34], tree: true}
   ];
   // l'animaletto della pagina, con la faccia a destra
@@ -84,21 +89,21 @@
       for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) {
         if (dx * dx + dy * dy > r * r) continue;
         const k = (dx * .55 + dy * .85) / r;
-        px(g, Math.round(c.x + dx), Math.round(c.y + dy), ramp[Math.max(1, Math.min(3, k > .5 ? band - 1 : k < -.45 ? band + 1 : band))]);
+        px(g, Math.round(c.x + dx), Math.round(c.y + dy), ramp[Math.max(0, Math.min(3, k > .5 ? band - 1 : k < -.45 ? band + 1 : band))]);
       }
     }
   }
 
   // ---------- gli strati fermi, disegnati una volta per misura ----------
   function paintLayers() {
-    // cielo: tre bande piatte
+    // cielo: due bande piatte
     skyC.width = W; skyC.height = H;
-    const cuts = [0, Math.round(WL * .42), Math.round(WL * .72), H];
-    for (let i = 0; i < 3; i++) { skyG.fillStyle = P.sky[i]; skyG.fillRect(0, cuts[i], W, cuts[i + 1] - cuts[i]); }
+    const cuts = [0, Math.round(WL * .55), H];
+    for (let i = 0; i < 2; i++) { skyG.fillStyle = P.sky[i]; skyG.fillRect(0, cuts[i], W, cuts[i + 1] - cuts[i]); }
 
     // lontano: colline e il Vesuvio, due toni (in luce a sinistra, in ombra a destra)
     const M = 8; farC.width = W + M * 2; farC.height = H;
-    farG.fillStyle = P.haze[1];
+    farG.fillStyle = P.far[1];
     for (let x = 0; x < farC.width; x++) {
       const hy = Math.round(G - H * .2 - H * .03 * Math.sin(x / 29 + 1));
       farG.fillRect(x, hy, 1, H - hy);
@@ -113,7 +118,7 @@
     }
     for (let x = -Math.round(vw * 1.5); x <= vw; x++) {
       const slope = (top[x + 1] ?? top[x]) - (top[x - 1] ?? top[x]);
-      farG.fillStyle = slope >= 0 ? P.haze[1] : P.haze[0];
+      farG.fillStyle = slope >= 0 ? P.far[1] : P.far[0];
       farG.fillRect(vx + x, top[x], 1, vb + 2 - top[x]);
     }
 
@@ -137,14 +142,14 @@
         g.fillStyle = colors[1]; g.fillRect(X, y, 1, lit);
       }
     };
-    woods(wood1G, wood1C, 8, G - H * .19, P.wood1, 11, 5);
-    woods(wood2G, wood2C, 14, G - H * .1, P.wood2, 23, 6);
+    woods(wood1G, wood1C, 8, G - H * .15, P.wood1, 11, 5);
+    woods(wood2G, wood2C, 14, G - H * .065, P.wood2, 23, 6);
 
     // due alberi grandi a far da cornice (uno solo per lato)
     treeC.width = W; treeC.height = H;
     const rA = Math.max(11, Math.min(17, W * .09)), rB = Math.max(10, Math.min(14, W * .075));
     clusterTree(treeG, 9, G, Math.round(Math.min(H * .3, rA * 2.3)), rA, Math.min(15, rA * .9), P.autumn, 5);
-    clusterTree(treeG, W - 12, G, Math.round(Math.min(H * .26, rB * 2.2)), rB, Math.min(13, rB * .9), P.teal, 9);
+    clusterTree(treeG, W - 12, G, Math.round(Math.min(H * .26, rB * 2.2)), rB, Math.min(13, rB * .9), P.green, 9);
 
     // riva: erba in tre toni, terra in due
     bankC.width = W; bankC.height = WL - G + 4;
@@ -167,7 +172,7 @@
       if (dx * dx + dy * dy > k.r * k.r) continue;
       const Y = Math.round(k.y + dy); if (Y > h) continue;
       const sh = (dx * .4 + dy * .9) / k.r;
-      px(g, Math.round(k.x + dx), Y, P.cloud[Y / h > .8 ? 0 : sh < -.45 ? 2 : 1]);
+      px(g, Math.round(k.x + dx), Y, P.cloud[Y / h > .78 || sh > .55 ? 0 : 1]);
     }
     return c;
   }
@@ -196,9 +201,9 @@
     }
     b.drawImage(farC, Math.round(-8 - par * 2), 0);
     b.drawImage(wood1C, Math.round(-8 - par * 4), 0);
-    b.save(); b.globalCompositeOperation = "lighter"; b.fillStyle = "#3a3324";   // due raggi di luce, tenui
+    b.save(); b.fillStyle = P.light;   // due raggi di luce, tenui
     for (let i = 0; i < 2; i++) {
-      b.globalAlpha = calm ? .2 : .14 + .1 * Math.sin(t * .4 + i * 2);
+      b.globalAlpha = calm ? .1 : .07 + .05 * Math.sin(t * .4 + i * 2);
       const x0 = W * (.25 + i * .35);
       b.beginPath(); b.moveTo(x0, 0); b.lineTo(x0 + 9, 0); b.lineTo(x0 + 9 + H * .55, G); b.lineTo(x0 + H * .55, G); b.fill();
     }
@@ -288,7 +293,7 @@
     for (let tries = 0; tries < 3; tries++) {
       const x = 3 + (Math.random() * (W - 6) | 0);
       if (wet[x] < .55 || Math.random() > dt * 4 || treeZone(x)) continue;
-      const f = Math.random() < .08 ? FLOWERS[7] : pick(FLOWERS.slice(0, 7));
+      const f = Math.random() < .08 ? FLOWERS[6] : pick(FLOWERS.slice(0, 6));
       if (plants.some(p => Math.abs(p.x - x) < (f.tree || p.f.tree ? 14 : 6))) continue;
       const hmax = Math.round(rnd(f.h[0], f.h[1])), leaves = [];
       for (let y = 3; y < hmax - 5; y += 4 + (Math.random() * 3 | 0)) leaves.push({y, side: leaves.length % 2 ? 1 : -1});
@@ -300,7 +305,7 @@
   function renderPlant(p) {
     const g = p.cx, ox = p.cv.width >> 1, base = p.cv.height - 1;
     g.clearRect(0, 0, p.cv.width, p.cv.height);
-    if (p.f.tree) { clusterTree(g, ox, base, Math.round(p.hmax * .55 * Math.max(.2, p.g)), 8, 7, P.teal, p.seed, Math.max(.05, p.g)); return; }
+    if (p.f.tree) { clusterTree(g, ox, base, Math.round(p.hmax * .55 * Math.max(.2, p.g)), 8, 7, P.green, p.seed, Math.max(.05, p.g)); return; }
     const h = Math.max(1, Math.round(p.hmax * Math.min(1, p.g / .85))), SG = P.grass;
     if (h < 4) { g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h); px(g, ox - 1, base - h, SG[2]); px(g, ox + 1, base - h, SG[1]); return; }
     g.fillStyle = SG[0]; g.fillRect(ox, base - h + 1, 1, h);
@@ -337,7 +342,7 @@
   function drawFlies() {
     const open = plants.filter(p => p.bloom > .6 && !p.f.tree);
     if (flies.length < Math.min(3, open.length >> 1) && Math.random() < dt * .3)
-      flies.push({x: Math.random() < .5 ? -4 : W + 4, y: rnd(G * .4, G * .8), c: pick(["#f6efdc", "#f0d27a", "#eea0a6"]), to: null, wait: 0, ph: rnd(0, 6)});
+      flies.push({x: Math.random() < .5 ? -4 : W + 4, y: rnd(G * .4, G * .8), c: pick([C.cream, C.gold, C.rose]), to: null, wait: 0, ph: rnd(0, 6)});
     for (const f of flies) {
       if (!f.to || (f.wait -= dt) < -rnd(3, 6)) { f.to = pick(open) || null; f.wait = rnd(1.5, 3); }
       const tx = f.to ? f.to.x : W / 2, ty = f.to ? G - f.to.hmax - 5 : G * .5;
@@ -460,7 +465,7 @@
     if (hover) return;
     const s = Math.max(2, S - 1);
     if (canS !== s) {
-      canS = s; const [c, g] = layer(18 * s, 12 * s), col = {"#": INK, h: "#b4dccd", c: "#6faaa2", d: "#3f7470"};
+      canS = s; const [c, g] = layer(18 * s, 12 * s), col = {"#": INK, h: C.pale, c: C.sky, d: C.dusk};
       CAN.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ".") { g.fillStyle = col[ch]; g.fillRect(x * s, y * s, s, s); } }));
       canImg = c;
     }
