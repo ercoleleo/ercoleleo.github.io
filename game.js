@@ -1,23 +1,23 @@
 // Il prato: un piccolo gioco a pixel, visto di lato.
-// Stile: poche tinte polverose (il colore più scuro è un indaco, mai il nero), alberi a grappoli
-// illuminati dall'alto a sinistra, lontananza nel viola, il Vesuvio nella foschia, strati che si
-// spostano col mouse, uno stagno che riflette tutto.
+// Stile: forme geometriche e piatte, a blocchi, con la luce che cambia col giorno (alba, giorno,
+// tramonto, notte: tutta la scena si tinge, di notte escono stelle, luna e lucciole); ogni elemento
+// ha un contorno scuro, più morbido negli strati lontani. Quindici colori, e niente fuori da quelli.
 // Tecnica, come nei giochi a pixel che girano lisci: quasi tutto è un'immagine già pronta disegnata
-// in un colpo solo (cielo, colline, boschi, riva, animaletti, ogni pianta finché non cresce), il mondo
-// è una tela piccola ingrandita una volta sola, e niente filtri durante il gioco.
+// in un colpo solo, il mondo è una tela piccola ingrandita una volta sola, niente filtri.
 // Si gioca così: tieni premuto per annaffiare; dove la terra resta bagnata nascono e crescono piante
-// e fiori; gli animaletti ci vivono e li puoi prendere per la collottola e lasciare dove vuoi.
+// e fiori; gli animaletti ci vivono, li prendi per la collottola e li lasci dove vuoi; spinti sotto
+// terra si schiacciano e, lasciati, saltano in aria.
 (() => {
   const dlg = document.getElementById("prato"), cv = dlg.querySelector("canvas"), ctx = cv.getContext("2d");
-  const layer = (w = 1, h = 1) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };
-  const [buf, b] = layer();                                     // il mondo, a bassa risoluzione
-  const [skyC, skyG] = layer(), [farC, farG] = layer(), [wood1C, wood1G] = layer(), [wood2C, wood2G] = layer();
-  const [treeC, treeG] = layer(), [bankC, bankG] = layer(), [reflC, reflG] = layer();
+  const layer = (w = 1, h = 1) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", {willReadFrequently: false})]; };
+  const [buf, b] = layer();        // la scena intera, a bassa risoluzione
+  const [wld, w] = layer();        // il mondo senza il cielo: si tinge con la luce dell'ora
+  const [farC, farG] = layer(), [wood1C, wood1G] = layer(), [wood2C, wood2G] = layer();
+  const [treeC, treeG] = layer(), [bankC, bankG] = layer(), [reflC, reflG] = layer(), [tmpC, tmpG] = layer();
+  const skies = [];
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ---------- tavolozza: quindici colori, e niente fuori da qui ----------
-  // Ogni disegno segue la stessa regola: un tono base, uno più chiaro verso l'alto a sinistra,
-  // il prugna per l'ombra; l'indaco solo per i contorni degli animaletti e dell'annaffiatoio.
+  // ---------- tavolozza: quindici colori ----------
   const C = {
     ink: "#2e2a45",   plum: "#574a6e",  dusk: "#8a86b4",  mist: "#b3aed0",  cream: "#f3ecd9",
     sky: "#8fb0d4",   pale: "#bccfe3",  teal: "#3f7a6e",  leaf: "#6ea576",  spring: "#a9cf86",
@@ -25,21 +25,24 @@
   };
   const INK = C.ink;
   const P = {
-    sky: [C.sky, C.pale],
-    cloud: [C.mist, C.cream],
-    far: [C.mist, C.pale],                     // colline lontane e Vesuvio: ombra, luce
-    wood1: [C.dusk, C.mist],
-    wood2: [C.plum, C.dusk],
-    autumn: [C.plum, C.rust, C.amber, C.gold],   // alberi: ombra, base, luce, luce piena
-    green: [C.plum, C.teal, C.leaf, C.spring],
-    bark: [C.plum, C.brown],
-    grass: [C.teal, C.leaf, C.spring],
-    soil: [C.brown, C.plum], wet: C.ink,
-    water: C.ink, glint: C.pale, mote: C.cream,
-    drop: [C.pale, C.cream], heart: C.rose, light: C.cream
+    far: [C.mist, C.pale], wood1: [C.dusk, C.mist], wood2: [C.plum, C.dusk],
+    autumn: [C.rust, C.amber, C.gold], green: [C.teal, C.leaf, C.spring],   // ombra, base, luce
+    bark: [C.plum, C.brown], grass: [C.teal, C.leaf, C.spring], soil: [C.brown, C.plum],
+    water: C.ink, glint: C.pale, drop: [C.pale, C.cream], heart: C.rose
   };
+  // il cielo e la luce nelle quattro ore: bande del cielo (dall'alto), tinta della scena e sua forza
+  const HOURS = {
+    giorno:   {sky: [C.sky, C.pale],           tint: C.cream, a: 0},
+    tramonto: {sky: [C.dusk, C.rose, C.amber], tint: C.amber, a: .22},
+    notte:    {sky: [C.ink, C.plum],           tint: C.ink,   a: .55},
+    alba:     {sky: [C.mist, C.rose, C.gold],  tint: C.rose,  a: .18}
+  };
+  // il giro del giorno, in frazioni (dura DAY secondi): la mattina, il giorno, il tramonto, la notte, l'alba
+  const DAY = 150;
+  const KEYS = [[0, "giorno"], [.42, "giorno"], [.5, "tramonto"], [.57, "notte"], [.86, "notte"], [.93, "alba"], [1, "giorno"]];
+  const NAMES = Object.keys(HOURS);
   const COLORS = [C.gold, C.rose, C.spring, C.pale, C.mist, C.amber, C.cream];
-  // i fiori: stesso disegno per tutti, L chiaro, M base, D ombra (sempre prugna), K cuore
+  // i fiori: stesso disegno per tutti, L chiaro, M base, D ombra, K cuore
   const FLOWERS = [
     {k: "margherita", h: [18, 27], c: {L: C.cream, M: C.mist, D: C.plum, K: C.gold},
       s: ["..L.L..", ".LLLLL.", "LLLKKLM", ".LKKKM.", "MLMKMMD", ".MMMMD.", "..M.D.."]},
@@ -58,56 +61,73 @@
                 "ABBBBBBBABBBABA", "ABBBBBBBBAAABBA", "ABBBBBBBBBBBBBA", "ABAAAAABAAAAABA"];
   const LEGS = [1, 4, 7, 13];
 
-  let S = 3, W = 0, H = 0, G = 0, WL = 0, t = 0, dt = .016, raf = 0, last = 0, par = 0;
-  let wet = [], plants = [], drops = [], bits = [], clouds = [], flies = [], motes = [], pals = [];
+  let S = 3, W = 0, H = 0, G = 0, WL = 0, t = 0, dt = .016, raf = 0, last = 0, par = 0, day = .08;
+  let wet = [], plants = [], drops = [], bits = [], clouds = [], flies = [], motes = [], pals = [], stars = [], bugs = [];
+  let light = {a: 0, tint: C.cream, night: 0, sun: 1};
   const ptr = {x: -99, y: -99, in: false, down: false, pour: 0};
   let held = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.random() * a.length | 0];
   const seeded = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let r = Math.imul(s ^ s >>> 15, 1 | s); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; };
   const px = (g, x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const mix = (a, b, f) => { const A = hex(a), B = hex(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * f).toString(16).padStart(2, "0")).join(""); };
 
-  // ---------- alberi a grappoli: luce dall'alto a sinistra, ombra in basso a destra ----------
-  function clusterTree(g, x, base, trunkH, rx, ry, ramp, seed, grow = 1) {
-    const R = seeded(seed), cy = base - trunkH;
-    const tw = Math.max(1, Math.round((rx > 9 ? 3 : 2) * grow));
-    g.fillStyle = P.bark[1]; g.fillRect(x - (tw >> 1), cy, tw, trunkH + 1);
-    g.fillStyle = P.bark[0]; g.fillRect(x - (tw >> 1) + tw - 1, cy, 1, trunkH + 1);
-    if (grow > .6) { px(g, x - tw, base, P.bark[1]); px(g, x + tw - (tw >> 1), base, P.bark[0]); }
-    if (rx * grow < 1.5) return;
-    rx *= grow; ry *= grow;
-    const n = Math.max(3, Math.round(rx * ry / 8)), cl = [];
-    for (let i = 0; i < n; i++) {
-      const a = R() * Math.PI * 2, d = Math.sqrt(R());
-      cl.push({x: x + Math.cos(a) * d * (rx - 2), y: cy + Math.sin(a) * d * (ry - 2), r: 2.5 + R() * Math.min(3, rx / 3)});
+  // contorno scuro attorno a tutto ciò che è disegnato su una tela trasparente (un pixel, ai quattro lati)
+  function outline(c, color) {
+    const g = c.getContext("2d"), cw = c.width, ch = c.height;
+    if (!cw || !ch) return;
+    const d = g.getImageData(0, 0, cw, ch).data, solid = new Uint8Array(cw * ch);
+    for (let i = 0; i < cw * ch; i++) solid[i] = d[i * 4 + 3] > 0;
+    g.fillStyle = color;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const i = y * cw + x;
+      if (solid[i]) continue;
+      if ((x > 0 && solid[i - 1]) || (x < cw - 1 && solid[i + 1]) || (y > 0 && solid[i - cw]) || (y < ch - 1 && solid[i + cw])) g.fillRect(x, y, 1, 1);
     }
-    cl.sort((p, q) => q.y - p.y);   // dal basso verso l'alto: i grappoli alti coprono quelli sotto
-    for (const c of cl) {
-      const L = -((c.x - x) / rx * .55 + (c.y - cy) / ry * .85);
-      const band = Math.max(1, Math.min(3, Math.round(2 + L * 1.3)));
-      const r = c.r, ri = Math.ceil(r);
-      for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) {
-        if (dx * dx + dy * dy > r * r) continue;
-        const k = (dx * .55 + dy * .85) / r;
-        px(g, Math.round(c.x + dx), Math.round(c.y + dy), ramp[Math.max(0, Math.min(3, k > .5 ? band - 1 : k < -.45 ? band + 1 : band))]);
+  }
+
+  // ---------- alberi geometrici: chioma a blocchi arrotondati, fascia chiara in alto, ombra in basso ----------
+  function blockTree(g, x, base, trunkH, cw, chh, ramp, seed, grow = 1) {
+    const R = seeded(seed), top = base - trunkH;
+    const tw = Math.max(1, Math.round((cw > 18 ? 3 : 2) * Math.min(1, grow * 1.5)));
+    g.fillStyle = P.bark[1]; g.fillRect(x - (tw >> 1), top, tw, trunkH + 1);
+    if (tw > 1) { g.fillStyle = P.bark[0]; g.fillRect(x - (tw >> 1) + tw - 1, top, 1, trunkH + 1); }
+    cw = Math.round(cw * grow); chh = Math.round(chh * grow);
+    if (cw < 3) return;
+    // due o tre blocchi sovrapposti, il più largo in basso
+    const tiers = cw > 14 ? 3 : 2, boxes = [];
+    for (let i = 0; i < tiers; i++) {
+      const bw = Math.round(cw * (1 - i * .22)), bh = Math.round(chh * (.55 - i * .08)) + 2;
+      const by = Math.round(top + chh * .25 - i * chh * .32 - bh / 2), bx = Math.round(x - bw / 2 + (R() - .5) * 3 * grow);
+      boxes.push([bx, by, bw, bh]);
+    }
+    for (const [bx, by, bw, bh] of boxes) {
+      const r = Math.min(3, bh >> 1);
+      for (let yy = 0; yy < bh; yy++) {
+        const inset = yy < r ? r - yy : yy >= bh - r ? yy - (bh - r - 1) : 0;   // angoli smussati a gradini
+        const col = yy < 2 ? ramp[2] : yy >= bh - 2 ? ramp[0] : ramp[1];
+        g.fillStyle = col; g.fillRect(bx + inset, by + yy, bw - inset * 2, 1);
       }
+      // qualche foglia accesa, quadratini a due pixel
+      for (let k = 0; k < bw / 7; k++) { g.fillStyle = ramp[2]; g.fillRect(bx + 2 + (R() * (bw - 5) | 0), by + 2 + (R() * Math.max(1, bh - 5) | 0), 2, 1); }
     }
   }
 
   // ---------- gli strati fermi, disegnati una volta per misura ----------
   function paintLayers() {
-    // cielo: due bande piatte
-    skyC.width = W; skyC.height = H;
-    const cuts = [0, Math.round(WL * .55), H];
-    for (let i = 0; i < 2; i++) { skyG.fillStyle = P.sky[i]; skyG.fillRect(0, cuts[i], W, cuts[i + 1] - cuts[i]); }
-
-    // lontano: colline e il Vesuvio, due toni (in luce a sinistra, in ombra a destra)
-    const M = 8; farC.width = W + M * 2; farC.height = H;
-    farG.fillStyle = P.far[1];
-    for (let x = 0; x < farC.width; x++) {
-      const hy = Math.round(G - H * .2 - H * .03 * Math.sin(x / 29 + 1));
-      farG.fillRect(x, hy, 1, H - hy);
+    // i cieli delle quattro ore: bande piatte
+    skies.length = 0;
+    for (const n of NAMES) {
+      const [c, g] = layer(W, H), cols = HOURS[n].sky, cuts = cols.length === 2 ? [0, .55, 1] : [0, .4, .72, 1];
+      cols.forEach((col, i) => { g.fillStyle = col; const y0 = Math.round(cuts[i] * WL), y1 = i === cols.length - 1 ? H : Math.round(cuts[i + 1] * WL); g.fillRect(0, y0, W, y1 - y0); });
+      skies.push(c);
     }
+
+    // lontano: colline e il Vesuvio, due toni, contorno morbido color crepuscolo
+    const M = 8; farC.width = W + M * 2; farC.height = H; farG.clearRect(0, 0, farC.width, H);
+    farG.fillStyle = P.far[1];
+    for (let x = 0; x < farC.width; x++) { const hy = Math.round(G - H * .2 - H * .03 * Math.sin(x / 29 + 1)); farG.fillRect(x, hy, 1, H - hy); }
     const vx = Math.round(W * .7) + M, vb = Math.round(G - H * .17), vh = H * .2, vw = W * .2, top = {};
     for (let x = -Math.round(vw * 1.5); x <= vw; x++) {
       const cone = vh * (1 - Math.abs((x - vw * .1) / (vw * .9)) ** 1.35);
@@ -117,14 +137,15 @@
       top[x] = Math.round(vb - Math.max(0, y));
     }
     for (let x = -Math.round(vw * 1.5); x <= vw; x++) {
-      const slope = (top[x + 1] ?? top[x]) - (top[x - 1] ?? top[x]);
-      farG.fillStyle = slope >= 0 ? P.far[1] : P.far[0];
+      farG.fillStyle = x < vw * .1 ? P.far[1] : P.far[0];   // una faccia in luce, l'altra in ombra
       farG.fillRect(vx + x, top[x], 1, vb + 2 - top[x]);
     }
+    outline(farC, C.mist);
 
-    // boschi: due sagome piatte a grappoli, accese solo sul bordo in alto (come le foreste lontane dei giochi a strati)
-    const woods = (g, c, m, top, colors, seed, step) => {
-      c.width = W + m * 2; c.height = H; const R = seeded(seed), cw = c.width, sky = new Int16Array(cw).fill(H);
+    // boschi: sagome piatte a grappoli, bordo in alto acceso, contorno più scuro della loro tinta
+    const woods = (g, c, m, top, colors, seed, step, line) => {
+      c.width = W + m * 2; c.height = H; g.clearRect(0, 0, c.width, H);
+      const R = seeded(seed), cw = c.width, sky = new Int16Array(cw).fill(H);
       for (let x = -4; x < cw + 4; x += step + (R() * step | 0)) {
         const r = 3 + R() * (step * .8), y = top + R() * 6;
         for (let k = 0; k < 3; k++) {
@@ -138,42 +159,43 @@
       for (let X = 0; X < cw; X++) {
         const y = Math.min(sky[X], Math.round(top + 6));
         g.fillStyle = colors[0]; g.fillRect(X, y, 1, H - y);
-        const lit = X > 0 && sky[X - 1] > sky[X] ? 2 : 1;         // il bordo che guarda a sinistra prende più luce
-        g.fillStyle = colors[1]; g.fillRect(X, y, 1, lit);
+        g.fillStyle = colors[1]; g.fillRect(X, y, 1, X > 0 && sky[X - 1] > sky[X] ? 2 : 1);
       }
+      outline(c, line);
     };
-    woods(wood1G, wood1C, 8, G - H * .15, P.wood1, 11, 5);
-    woods(wood2G, wood2C, 14, G - H * .065, P.wood2, 23, 6);
+    woods(wood1G, wood1C, 8, G - H * .15, P.wood1, 11, 5, C.plum);
+    woods(wood2G, wood2C, 14, G - H * .065, P.wood2, 23, 6, INK);
 
-    // due alberi grandi a far da cornice (uno solo per lato)
+    // due alberi grandi a far da cornice, col contorno scuro
     treeC.width = W; treeC.height = H;
-    const rA = Math.max(11, Math.min(17, W * .09)), rB = Math.max(10, Math.min(14, W * .075));
-    clusterTree(treeG, 9, G, Math.round(Math.min(H * .3, rA * 2.3)), rA, Math.min(15, rA * .9), P.autumn, 5);
-    clusterTree(treeG, W - 12, G, Math.round(Math.min(H * .26, rB * 2.2)), rB, Math.min(13, rB * .9), P.green, 9);
+    const cA = Math.max(20, Math.min(32, W * .16)), cB = Math.max(18, Math.min(26, W * .13));
+    blockTree(treeG, 10, G, Math.round(Math.min(H * .3, cA * 1.3)), cA, Math.min(30, cA * .95), P.autumn, 5);
+    blockTree(treeG, W - 12, G, Math.round(Math.min(H * .26, cB * 1.3)), cB, Math.min(26, cB * .95), P.green, 9);
+    outline(treeC, INK);
 
-    // riva: erba in tre toni, terra in due
-    bankC.width = W; bankC.height = WL - G + 4;
+    // riva: erba in tre toni, terra in due, contorno scuro sul bordo dell'erba
+    bankC.width = W; bankC.height = WL - G + 5;
     const R = seeded(3);
-    bankG.fillStyle = P.soil[0]; bankG.fillRect(0, 4, W, 3);
-    bankG.fillStyle = P.soil[1]; bankG.fillRect(0, 7, W, bankC.height - 7);
+    bankG.fillStyle = P.soil[0]; bankG.fillRect(0, 5, W, 3);
+    bankG.fillStyle = P.soil[1]; bankG.fillRect(0, 8, W, bankC.height - 8);
     for (let x = 0; x < W; x++) {
       const h = 1 + (R() * 3 | 0);
-      for (let i = 0; i < h; i++) px(bankG, x, 3 - i, P.grass[Math.min(2, i + (x % 3 === 0 ? 1 : 0))]);
-      px(bankG, x, 4, P.grass[0]);
+      for (let i = 0; i < h; i++) px(bankG, x, 4 - i, P.grass[Math.min(2, i + (x % 3 === 0 ? 1 : 0))]);
+      px(bankG, x, 5, P.grass[0]);
     }
+    outline(bankC, INK);
   }
 
-  // nuvole: cumuli a grappoli, base piatta, tre toni
+  // nuvole: forme piatte a blocchi, crema con il fondo color nebbia e un contorno tenue
   function cloudSprite(seed) {
-    const R = seeded(seed), w = 26 + (R() * 22 | 0), h = 14, [c, g] = layer(w + 8, h + 4), cl = [];
-    for (let i = 0; i < w / 4; i++) cl.push({x: 4 + R() * w, y: h - 3 - R() * (h - 6) * Math.sin(Math.PI * i / (w / 4)), r: 3 + R() * 4});
-    cl.sort((p, q) => q.y - p.y);
-    for (const k of cl) for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
-      if (dx * dx + dy * dy > k.r * k.r) continue;
-      const Y = Math.round(k.y + dy); if (Y > h) continue;
-      const sh = (dx * .4 + dy * .9) / k.r;
-      px(g, Math.round(k.x + dx), Y, P.cloud[Y / h > .78 || sh > .55 ? 0 : 1]);
+    const R = seeded(seed), cw = 26 + (R() * 22 | 0), [c, g] = layer(cw + 6, 14);
+    const n = 3 + (R() * 2 | 0);
+    for (let i = 0; i < n; i++) {
+      const bw = Math.round(cw * (.35 + R() * .3)), bh = 4 + (R() * 5 | 0), bx = 3 + Math.round((cw - bw) * i / (n - 1)), by = 12 - bh;
+      g.fillStyle = C.cream; g.fillRect(bx + 1, by, bw - 2, bh); g.fillRect(bx, by + 1, bw, bh - 1);
     }
+    g.fillStyle = C.mist; g.fillRect(3, 11, cw - 1, 1);
+    outline(c, C.mist);
     return c;
   }
 
@@ -182,47 +204,109 @@
     S = Math.max(3, Math.round(r.width / 240));
     const oW = W;
     W = Math.ceil(r.width / S); H = Math.ceil(r.height / S); G = Math.round(H * .66); WL = G + 6;
-    // la tela dello schermo alla densità normale: per i pixel grossi non serve di più
     cv.width = Math.round(r.width); cv.height = Math.round(r.height); ctx.imageSmoothingEnabled = false;
-    buf.width = W; buf.height = H; b.imageSmoothingEnabled = false;
+    buf.width = wld.width = W; buf.height = wld.height = H; b.imageSmoothingEnabled = w.imageSmoothingEnabled = false;
     reflC.width = W; reflC.height = WL;
     if (W !== oW) wet = Array.from({length: W}, (_, x) => wet[x] || 0);
+    stars = Array.from({length: Math.round(W * G / 260)}, () => ({x: rnd(0, W) | 0, y: rnd(0, G * .7) | 0, big: Math.random() < .15, ph: rnd(0, 6)}));
     paintLayers();
     pals.forEach(p => { p.fx = Math.min(W - 8, Math.max(8, p.fx)); if (p.mode !== "held") p.fy = G; });
     plants = plants.filter(p => p.x < W - 2);
   }
 
-  // ---------- la scena, un fotogramma ----------
-  function drawScene() {
-    b.drawImage(skyC, 0, 0);
+  // ---------- l'ora del giorno: quale cielo, quanta tinta, quanta notte ----------
+  function hour() {
+    day = (day + dt / DAY) % 1;
+    let i = 0; while (KEYS[i + 1][0] <= day) i++;
+    const [p0, n0] = KEYS[i], [p1, n1] = KEYS[i + 1], f = (day - p0) / (p1 - p0);
+    const A = HOURS[n0], B = HOURS[n1];
+    const nightOf = n => n === "notte" ? 1 : 0;
+    light = {from: NAMES.indexOf(n0), to: NAMES.indexOf(n1), f, a: A.a + (B.a - A.a) * f, tint: mix(A.tint, B.tint, f),
+             night: nightOf(n0) + (nightOf(n1) - nightOf(n0)) * f};
+  }
+  function drawSky() {
+    b.drawImage(skies[light.from], 0, 0);
+    if (light.from !== light.to) { b.globalAlpha = light.f; b.drawImage(skies[light.to], 0, 0); b.globalAlpha = 1; }
+    // stelle: puntini e qualche crocetta che scintilla
+    if (light.night > .05) for (const s of stars) {
+      b.globalAlpha = light.night * (.5 + .5 * Math.sin(t * 2 + s.ph));
+      b.fillStyle = C.cream; b.fillRect(s.x, s.y, 1, 1);
+      if (s.big) { b.fillRect(s.x - 1, s.y, 3, 1); b.fillRect(s.x, s.y - 1, 1, 3); }
+    }
+    b.globalAlpha = 1;
+    // il sole di giorno e la luna di notte, su un arco
+    const arc = (u, c, halo) => {
+      const x = Math.round(W * (.08 + u * .84)), y = Math.round(G * .55 - Math.sin(u * Math.PI) * G * .42);
+      b.globalAlpha = .18; b.fillStyle = halo; b.fillRect(x - 6, y - 4, 13, 9); b.fillRect(x - 4, y - 6, 9, 13);
+      b.globalAlpha = .3; b.fillRect(x - 4, y - 3, 9, 7); b.fillRect(x - 3, y - 4, 7, 9);
+      b.globalAlpha = 1; b.fillStyle = c; b.fillRect(x - 2, y - 1, 5, 3); b.fillRect(x - 1, y - 2, 3, 5);
+    };
+    const sun = (day + .1) % 1;                     // il sole sorge all'alba e tramonta al tramonto
+    if (sun < .65) arc(sun / .65, C.gold, C.cream);
+    if (day > .5 && day < .95) arc((day - .5) / .45, C.cream, C.pale);
+  }
+
+  // ---------- il mondo (tela a parte, poi tinto dall'ora) ----------
+  function drawWorld() {
+    w.clearRect(0, 0, W, H);
     for (const c of clouds) {
       c.x += c.v * dt; if (c.x > W + 4) { c.x = -c.img.width - 4; c.y = rnd(4, H * .25) | 0; }
-      b.drawImage(c.img, Math.round(c.x - par), c.y);
+      w.drawImage(c.img, Math.round(c.x - par), c.y);
     }
-    b.drawImage(farC, Math.round(-8 - par * 2), 0);
-    b.drawImage(wood1C, Math.round(-8 - par * 4), 0);
-    b.save(); b.fillStyle = P.light;   // due raggi di luce, tenui
-    for (let i = 0; i < 2; i++) {
-      b.globalAlpha = calm ? .1 : .07 + .05 * Math.sin(t * .4 + i * 2);
-      const x0 = W * (.25 + i * .35);
-      b.beginPath(); b.moveTo(x0, 0); b.lineTo(x0 + 9, 0); b.lineTo(x0 + 9 + H * .55, G); b.lineTo(x0 + H * .55, G); b.fill();
+    w.drawImage(farC, Math.round(-8 - par * 2), 0);
+    w.drawImage(wood1C, Math.round(-8 - par * 4), 0);
+    const sunny = 1 - Math.min(1, light.a * 3 + light.night);   // raggi di luce solo col sole alto
+    if (sunny > .05) {
+      w.fillStyle = C.cream;
+      for (let i = 0; i < 2; i++) {
+        w.globalAlpha = sunny * (calm ? .1 : .07 + .05 * Math.sin(t * .4 + i * 2));
+        const x0 = W * (.25 + i * .35);
+        w.beginPath(); w.moveTo(x0, 0); w.lineTo(x0 + 9, 0); w.lineTo(x0 + 9 + H * .55, G); w.lineTo(x0 + H * .55, G); w.fill();
+      }
+      w.globalAlpha = 1;
     }
-    b.restore();
-    b.drawImage(wood2C, Math.round(-14 - par * 6), 0);
-    b.drawImage(treeC, 0, 0);
+    w.drawImage(wood2C, Math.round(-14 - par * 6), 0);
+    w.drawImage(treeC, 0, 0);
+    drawPlants(); drawBank(); drawFlies(); drawDrops();
+    // la luce dell'ora: una velatura che tocca solo ciò che c'è (il cielo ha già il suo colore)
+    if (light.a > .01) { w.globalCompositeOperation = "source-atop"; w.globalAlpha = light.a; w.fillStyle = light.tint; w.fillRect(0, 0, W, H); w.globalAlpha = 1; w.globalCompositeOperation = "source-over"; }
+    b.drawImage(wld, 0, 0);
   }
   function drawBank() {
-    b.drawImage(bankC, 0, G - 3);
-    // la terra bagnata: tre gradini di scuro, a strisce intere (pochi rettangoli, non pixel per pixel)
-    b.fillStyle = P.wet;
+    w.drawImage(bankC, 0, G - 5);
+    // la terra bagnata: tre gradini di scuro, a strisce intere
+    w.fillStyle = INK;
     let x0 = 0, lv0 = 0;
     for (let x = 0; x <= W; x++) {
       let lv = 0;
       if (x < W) { let m = 0; for (let k = -3; k <= 3; k++) m += (wet[x + k] || 0) * (4 - Math.abs(k)); m /= 16; lv = m > .6 ? 3 : m > .3 ? 2 : m > .08 ? 1 : 0; }
       if (lv !== lv0 || x === W) {
-        if (lv0) { b.globalAlpha = lv0 * .18; b.fillRect(x0, G + 1, x - x0, WL - G - 1); }
+        if (lv0) { w.globalAlpha = lv0 * .16; w.fillRect(x0, G + 1, x - x0, WL - G - 1); }
         x0 = x; lv0 = lv;
       }
+    }
+    w.globalAlpha = 1;
+  }
+  // lucciole di notte e granelli di polline di giorno: piccole luci che non si tingono
+  function drawGlow() {
+    const n = Math.round(light.night * 10);
+    while (bugs.length < n) bugs.push({x: rnd(20, W - 20), y: rnd(G - 30, G - 4), vx: 0, vy: 0, ph: rnd(0, 6)});
+    if (bugs.length > n) bugs.length = n;
+    for (const f of bugs) {
+      f.vx += (Math.random() - .5) * 40 * dt; f.vy += (Math.random() - .5) * 40 * dt; f.vx *= .97; f.vy *= .97;
+      f.x = Math.max(4, Math.min(W - 4, f.x + f.vx * dt)); f.y = Math.max(G * .5, Math.min(G - 2, f.y + f.vy * dt));
+      const on = .5 + .5 * Math.sin(t * 2.2 + f.ph), x = Math.round(f.x), y = Math.round(f.y);
+      b.fillStyle = C.gold;
+      b.globalAlpha = .12 * on; b.fillRect(x - 2, y - 1, 5, 3); b.fillRect(x - 1, y - 2, 3, 5);
+      b.globalAlpha = .35 * on; b.fillRect(x - 1, y, 3, 1); b.fillRect(x, y - 1, 1, 3);
+      b.globalAlpha = .4 + .6 * on; b.fillStyle = C.cream; b.fillRect(x, y, 1, 1);
+    }
+    while (motes.length < 6) motes.push({x: rnd(0, W), y: rnd(G * .3, G), v: rnd(1, 3), ph: rnd(0, 6)});
+    b.fillStyle = C.cream;
+    for (const m of motes) {
+      m.y -= m.v * dt; m.x += Math.sin(t * .8 + m.ph) * dt * 2;
+      if (m.y < G * .25) { m.y = G - rnd(0, 6); m.x = rnd(0, W); }
+      b.globalAlpha = (1 - light.night) * (.3 + .7 * Math.max(0, Math.sin(t * 1.7 + m.ph))); b.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
     }
     b.globalAlpha = 1;
   }
@@ -237,20 +321,10 @@
     }
     b.globalAlpha = .5; b.fillStyle = P.water; b.fillRect(0, WL, W, n); b.globalAlpha = 1;
     b.fillStyle = INK; b.fillRect(0, WL, W, 1);
-    b.fillStyle = P.glint;
+    b.fillStyle = light.night > .5 ? C.cream : P.glint;
     for (let k = 0; k < W / 24; k++) {
       const y = WL + 3 + (k * 7 % (n - 4)), x = ((k * 53 + t * (3 + k % 3) * (k % 2 ? 1 : -1)) % (W + 10) + W + 10) % (W + 10) - 5;
-      b.globalAlpha = .3 + .25 * Math.sin(t * 2 + k); b.fillRect(Math.round(x), y, 3, 1);
-    }
-    b.globalAlpha = 1;
-  }
-  function drawMotes() { // pochi granelli di polline che salgono e brillano
-    while (motes.length < 6) motes.push({x: rnd(0, W), y: rnd(G * .3, G), v: rnd(1, 3), ph: rnd(0, 6)});
-    b.fillStyle = P.mote;
-    for (const m of motes) {
-      m.y -= m.v * dt; m.x += Math.sin(t * .8 + m.ph) * dt * 2;
-      if (m.y < G * .25) { m.y = G - rnd(0, 6); m.x = rnd(0, W); }
-      b.globalAlpha = .3 + .7 * Math.max(0, Math.sin(t * 1.7 + m.ph)); b.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+      b.globalAlpha = (.3 + .25 * Math.sin(t * 2 + k)) * (1 - light.night * .5); b.fillRect(Math.round(x), y, 3, 1);
     }
     b.globalAlpha = 1;
   }
@@ -266,7 +340,7 @@
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i];
       d.vy += 260 * dt; d.x += d.vx * dt; d.y += d.vy * dt;
-      const hit = pals.find(p => { const w = unit(p) / S; return p.mode !== "held" && Math.abs(d.x - p.fx) < 7 * w && d.y > p.fy - 9 * w && d.y < p.fy; });
+      const hit = pals.find(p => { const ww = unit(p) / S; return p.mode !== "held" && Math.abs(d.x - p.fx) < 7 * ww && d.y > p.fy - 9 * ww && d.y < p.fy; });
       if (hit) { hit.shake = Math.max(hit.shake, .5); drops.splice(i, 1); continue; }
       if (d.y >= G - 1) {
         const x = Math.round(d.x);
@@ -274,82 +348,89 @@
         if (Math.random() < .3) bits.push({x: d.x, y: G - 1, vx: rnd(-14, 14), vy: rnd(-30, -10), life: .3});
         drops.splice(i, 1); continue;
       }
-      b.fillStyle = P.drop[d.big ? 0 : 1]; b.fillRect(Math.round(d.x), Math.round(d.y), 1, d.big ? 2 : 1);
+      w.fillStyle = P.drop[d.big ? 0 : 1]; w.fillRect(Math.round(d.x), Math.round(d.y), 1, d.big ? 2 : 1);
     }
-    b.fillStyle = P.drop[1];
+    w.fillStyle = P.drop[1];
     for (let i = bits.length - 1; i >= 0; i--) {
       const s = bits[i];
       s.life -= dt; s.vy += 200 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.life <= 0) { bits.splice(i, 1); continue; }
-      b.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
+      w.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
     }
     for (let x = 0; x < W; x++) wet[x] *= 1 - .035 * dt;   // la terra si asciuga piano (metà in circa 20 secondi)
   }
 
-  // ---------- piante: ognuna è un'immagine pronta, ridisegnata solo quando cresce ----------
-  const treeZone = x => x < 24 || x > W - 24;
+  // ---------- piante: ognuna è un'immagine pronta col suo contorno, ridisegnata solo quando cresce ----------
+  const treeZone = x => x < 26 || x > W - 26;
   function sprout() {
     if (plants.length > W / 7) return;
     for (let tries = 0; tries < 3; tries++) {
       const x = 3 + (Math.random() * (W - 6) | 0);
       if (wet[x] < .55 || Math.random() > dt * 4 || treeZone(x)) continue;
       const f = Math.random() < .08 ? FLOWERS[6] : pick(FLOWERS.slice(0, 6));
-      if (plants.some(p => Math.abs(p.x - x) < (f.tree || p.f.tree ? 14 : 6))) continue;
+      if (plants.some(p => Math.abs(p.x - x) < (f.tree || p.f.tree ? 16 : 7))) continue;
       const hmax = Math.round(rnd(f.h[0], f.h[1])), leaves = [];
-      for (let y = 3; y < hmax - 5; y += 4 + (Math.random() * 3 | 0)) leaves.push({y, side: leaves.length % 2 ? 1 : -1});
-      const [c, g] = layer(f.tree ? 24 : 15, hmax + 14);
-      plants.push({x, f, hmax, g: 0, leaves, bloom: 0, seed: Math.random() * 1e9 | 0, cv: c, cx: g, key: ""});
+      for (let y = 4; y < hmax - 6; y += 5 + (Math.random() * 3 | 0)) leaves.push({y, side: leaves.length % 2 ? 1 : -1});
+      const [c, g] = layer(f.tree ? 26 : 17, hmax + 16);
+      plants.push({x, f, hmax, g: 0, leaves, bloom: 0, seed: Math.random() * 1e9 | 0, cv: c, cx: g, key: "", ph: rnd(0, 6)});
       return;
     }
   }
   function renderPlant(p) {
     const g = p.cx, ox = p.cv.width >> 1, base = p.cv.height - 1;
     g.clearRect(0, 0, p.cv.width, p.cv.height);
-    if (p.f.tree) { clusterTree(g, ox, base, Math.round(p.hmax * .55 * Math.max(.2, p.g)), 8, 7, P.green, p.seed, Math.max(.05, p.g)); return; }
+    if (p.f.tree) { blockTree(g, ox, base, Math.round(p.hmax * .55 * Math.max(.2, p.g)), 16, 15, P.green, p.seed, Math.max(.05, p.g)); outline(p.cv, INK); return; }
     const h = Math.max(1, Math.round(p.hmax * Math.min(1, p.g / .85))), SG = P.grass;
-    if (h < 4) { g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h); px(g, ox - 1, base - h, SG[2]); px(g, ox + 1, base - h, SG[1]); return; }
-    g.fillStyle = SG[0]; g.fillRect(ox, base - h + 1, 1, h);
-    for (const l of p.leaves) {
+    if (h < 4) { g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h); px(g, ox - 1, base - h, SG[2]); px(g, ox + 1, base - h, SG[1]); outline(p.cv, INK); return; }
+    g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h);
+    for (const l of p.leaves) { // foglie a blocchetto: due pixel chiari sopra, base sotto
       if (l.y > h - 3) continue;
-      const s = l.side, y = base - l.y;
-      px(g, ox + s, y, SG[1]); px(g, ox + s * 2, y - 1, SG[2]); px(g, ox + s * 2, y, SG[0]);
+      const s = l.side, y = base - l.y, x0 = s > 0 ? ox + 1 : ox - 3;
+      g.fillStyle = SG[2]; g.fillRect(x0, y - 1, 3, 1); g.fillStyle = SG[1]; g.fillRect(x0, y, 3, 1);
     }
     const x = ox, y = base - h, f = p.f, c = f.c, o = p.g < 1 ? 0 : p.bloom;
-    if (p.g < .85) return;
-    if (o < .35) { px(g, x, y, SG[1]); px(g, x, y - 1, c.M); if (o > .15) px(g, x, y - 2, c.L); return; }   // bocciolo
-    if (f.spike) { const n = o < .7 ? 4 : 7; for (let k = 0; k < n; k++) px(g, x + (k % 2 ? 1 : -1), y - k, k % 3 === 0 ? c.D : c.M); px(g, x, y - n, c.L); return; }
-    if (f.bells) {
-      px(g, x + 1, y, SG[1]); px(g, x + 2, y + 1, SG[1]);
-      for (let k = 0; k < (o < .7 ? 2 : 3); k++) { const bx = x + 1 + k * 2, by = y + 2 + k; px(g, bx, by, c.L); px(g, bx - 1, by + 1, c.M); px(g, bx, by + 1, c.M); px(g, bx + 1, by + 1, c.D); }
-      return;
+    if (p.g >= .85) {
+      if (o < .35) { px(g, x, y, SG[1]); px(g, x, y - 1, c.M); if (o > .15) px(g, x, y - 2, c.L); }   // bocciolo
+      else if (f.spike) { const n = o < .7 ? 4 : 7; for (let k = 0; k < n; k++) { px(g, x - 1, y - k, k % 3 === 0 ? c.D : c.M); px(g, x, y - k, c.L); px(g, x + 1, y - k, c.M); } px(g, x, y - n, c.L); }
+      else if (f.bells) {
+        px(g, x + 1, y, SG[1]); px(g, x + 2, y + 1, SG[1]);
+        for (let k = 0; k < (o < .7 ? 2 : 3); k++) { const bx = x + 1 + k * 2, by = y + 2 + k; px(g, bx, by, c.L); px(g, bx - 1, by + 1, c.M); px(g, bx, by + 1, c.M); px(g, bx + 1, by + 1, c.D); }
+      } else {
+        const s = f.s, half = o < .7, rows = half ? s.slice(1, -1) : s, sw = s[0].length, sx = x - (sw >> 1), sy = y - rows.length + (half ? 0 : 1);
+        rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== "." && !(half && (i === 0 || i === sw - 1))) px(g, sx + i, sy + j, c[ch]); }));
+      }
     }
-    const s = f.s, half = o < .7, rows = half ? s.slice(1, -1) : s, w = s[0].length, sx = x - (w >> 1), sy = y - rows.length + (half ? 0 : 1);
-    rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== "." && !(half && (i === 0 || i === w - 1))) px(g, sx + i, sy + j, c[ch]); }));
+    outline(p.cv, INK);
   }
   function drawPlants() {
     for (const p of plants) {
       const m = Math.min(1, wet[p.x] * 1.6);
       if (p.g < 1) p.g = Math.min(1, p.g + dt * (p.f.tree ? .03 : .055) * m);
       else p.bloom = Math.min(1, p.bloom + dt * .5 * Math.max(.3, m));
-      // si ridisegna solo quando cambia qualcosa che si vede
       const key = p.f.tree ? Math.round(p.g * 12) : Math.round(p.hmax * Math.min(1, p.g / .85)) + "|" + (p.g < .85 ? 0 : p.g < 1 ? 1 : p.bloom < .35 ? (p.bloom > .15 ? 2 : 1) : p.bloom < .7 ? 3 : 4);
       if (key !== p.key) { p.key = key; renderPlant(p); }
-      b.drawImage(p.cv, p.x - (p.cv.width >> 1), G - p.cv.height + 1);
+      const X = p.x - (p.cv.width >> 1), Y = G - p.cv.height + 2, ch = p.cv.height;
+      // la brezza: la metà alta ondeggia di un pixel, a scatti, la metà bassa resta ferma
+      const cut = Math.round(ch * .5), sway = calm || p.f.tree ? 0 : Math.round(Math.sin(t * 1.1 + p.ph) * 1.2);
+      w.drawImage(p.cv, 0, cut, p.cv.width, ch - cut, X, Y + cut, p.cv.width, ch - cut);
+      w.drawImage(p.cv, 0, 0, p.cv.width, cut, X + sway, Y, p.cv.width, cut);
     }
   }
 
-  // ---------- farfalle: arrivano quando ci sono fiori aperti ----------
+  // ---------- farfalle: arrivano di giorno, quando ci sono fiori aperti ----------
   function drawFlies() {
     const open = plants.filter(p => p.bloom > .6 && !p.f.tree);
-    if (flies.length < Math.min(3, open.length >> 1) && Math.random() < dt * .3)
+    if (light.night < .5 && flies.length < Math.min(3, open.length >> 1) && Math.random() < dt * .3)
       flies.push({x: Math.random() < .5 ? -4 : W + 4, y: rnd(G * .4, G * .8), c: pick([C.cream, C.gold, C.rose]), to: null, wait: 0, ph: rnd(0, 6)});
+    if (light.night > .8) flies.length = 0;
     for (const f of flies) {
       if (!f.to || (f.wait -= dt) < -rnd(3, 6)) { f.to = pick(open) || null; f.wait = rnd(1.5, 3); }
       const tx = f.to ? f.to.x : W / 2, ty = f.to ? G - f.to.hmax - 5 : G * .5;
       f.x += (tx - f.x) * dt * .8 + Math.sin(t * 3 + f.ph) * dt * 8;
       f.y += (ty - f.y) * dt * .8 + Math.cos(t * 4 + f.ph) * dt * 10;
       const x = Math.round(f.x), y = Math.round(f.y), up = Math.sin(t * 18 + f.ph) > 0;
-      b.fillStyle = f.c; b.fillRect(x - 1, y - (up ? 1 : 0), 3, 1); b.fillStyle = INK; b.fillRect(x, y, 1, 1);
+      w.fillStyle = INK; w.fillRect(x - 2, y - (up ? 2 : 1), 5, 3);
+      w.fillStyle = f.c; w.fillRect(x - 1, y - (up ? 1 : 0), 3, 1); w.fillStyle = INK; w.fillRect(x, y - 1, 1, 2);
     }
   }
 
@@ -365,14 +446,25 @@
       if (y === 4 && (x === 8 || x === 12) && eyes !== "open") ch = "B";
       g.fillStyle = ch === "A" ? INK : color; g.fillRect(x * u, (y + 1 - lift) * u, u, u);
     }));
+    // stessa regola di luce di tutto il resto: una riga chiara in alto, una d'ombra in basso
+    g.globalAlpha = .28; g.fillStyle = C.cream; g.fillRect(2 * u, (2 - lift) * u, 11 * u, u);
+    g.fillStyle = C.plum; g.fillRect(1 * u, (7 - lift) * u, 13 * u, u); g.globalAlpha = 1;
     if (eyes === "closed") { g.fillStyle = INK; g.fillRect(7 * u, (5 - lift) * u, 2 * u, u); g.fillRect(12 * u, (5 - lift) * u, 2 * u, u); }
     if (legs) { g.fillStyle = INK; for (const lx of LEGS) g.fillRect(lx * u, (9 - lift) * u, u, (1 + lift) * u); }
-    // la copia scura per il riflesso nello stagno, preparata ora: niente filtri durante il gioco
-    const [d, dg] = layer(c.width, c.height);
+    const [d, dg] = layer(c.width, c.height);   // la copia scura per il riflesso
     dg.drawImage(c, 0, 0); dg.globalCompositeOperation = "source-atop"; dg.globalAlpha = .55; dg.fillStyle = P.water; dg.fillRect(0, 0, d.width, d.height);
     s = {img: c, dark: d};
     sprites.set(key, s);
     return s;
+  }
+  // lo sprite con la luce dell'ora sopra (su una tela d'appoggio, una sola operazione)
+  function lit(img) {
+    if (light.a < .01) return img;
+    if (tmpC.width < img.width || tmpC.height < img.height) { tmpC.width = Math.max(tmpC.width, img.width); tmpC.height = Math.max(tmpC.height, img.height); }
+    tmpG.clearRect(0, 0, tmpC.width, tmpC.height); tmpG.globalCompositeOperation = "source-over"; tmpG.drawImage(img, 0, 0);
+    tmpG.globalCompositeOperation = "source-atop"; tmpG.globalAlpha = light.a; tmpG.fillStyle = light.tint; tmpG.fillRect(0, 0, img.width, img.height);
+    tmpG.globalAlpha = 1; tmpG.globalCompositeOperation = "source-over";
+    return tmpC;
   }
   function newPal(color, k) {
     return {color, k, fx: rnd(30, W - 30), fy: G, dir: Math.random() < .5 ? 1 : -1, mode: "idle", timer: rnd(.5, 2),
@@ -419,9 +511,9 @@
     }
     const v = (p.px - p.pvx) / dt; p.pvx = p.px;
     const sv = p.svx + (v - p.svx) * Math.min(1, dt * 18), ax = (sv - p.svx) / dt; p.svx = sv;
-    let w = p.va;
-    w += (-85 * Math.sin(p.ang) - 2.6 * w + (calm ? 0 : ax / 400 * Math.cos(p.ang) + sv / 50)) * dt;
-    p.ang = Math.max(-1.2, Math.min(1.2, p.ang + w * dt)); p.va = w;
+    let ww = p.va;
+    ww += (-85 * Math.sin(p.ang) - 2.6 * ww + (calm ? 0 : ax / 400 * Math.cos(p.ang) + sv / 50)) * dt;
+    p.ang = Math.max(-1.2, Math.min(1.2, p.ang + ww * dt)); p.va = ww;
     p.vl += ((p.ang * .7 - p.leg) * 70 - p.vl * 5) * dt; p.leg += p.vl * dt;
     p.vs += ((1.07 - p.st) * 180 - p.vs * 9) * dt; p.st += p.vs * dt;
   }
@@ -437,21 +529,23 @@
     if (p.ang || p.st !== 1 || p.sq > .01 || p.sqz > .01) {
       const pvx = (p.dir > 0 ? 8 : 7) * u;
       ctx.translate(pvx, 0); ctx.rotate(p.ang); ctx.scale(1, p.st); ctx.translate(-pvx, 0);
-      // schiacciamento all'atterraggio e quando lo spingi nella terra: più largo e più basso, i piedi fermi
       const sx = 1 + p.sq * .25 + p.sqz * .4, sy = 1 - p.sq * .25 - p.sqz * .38;
       ctx.translate(7.5 * u, 9 * u); ctx.scale(sx, Math.max(.5, sy)); ctx.translate(-7.5 * u, -9 * u);
     }
     if (p.dir < 0) { ctx.translate(15 * u, 0); ctx.scale(-1, 1); }
-    ctx.drawImage(mirror ? sp.dark : sp.img, 0, -u);
+    ctx.drawImage(mirror ? sp.dark : lit(sp.img), 0, -u);
     if (hang) { // le zampe penzolano, ognuna per conto suo
       ctx.fillStyle = INK;
       for (const lx of LEGS) { ctx.save(); ctx.translate((lx + .5) * u, 8 * u); ctx.rotate(p.leg); ctx.fillRect(-.5 * u, 0, u, 3 * u); ctx.restore(); }
     }
     ctx.restore();
-    if (p.heart > 0 && !mirror) { // cuoricino che sale
+    if (p.heart > 0 && !mirror) { // cuoricino che sale, col suo contorno
       const hy = p.fy * S - 9 * u - (1.2 - p.heart) * 14 * S - 6 * S, hx = p.fx * S - 2.5 * S;
-      ctx.globalAlpha = Math.min(1, p.heart * 2); ctx.fillStyle = P.heart;
-      [".#.#.", "#####", "#####", ".###.", "..#.."].forEach((r, y) => [...r].forEach((c, x) => c === "#" && ctx.fillRect(hx + x * S, hy + y * S, S, S)));
+      ctx.globalAlpha = Math.min(1, p.heart * 2);
+      const HEART = [".#.#.", "#####", "#####", ".###.", "..#.."];
+      ctx.fillStyle = INK;
+      HEART.forEach((r, y) => [...r].forEach((c, x) => { if (c === "#") ctx.fillRect(hx + (x - 1) * S, hy + (y - 1) * S, S * 3, S * 3); }));
+      HEART.forEach((r, y) => [...r].forEach((c, x) => { if (c === "#") { ctx.fillStyle = y === 1 && x === 1 ? C.cream : P.heart; ctx.fillRect(hx + x * S, hy + y * S, S, S); } }));
       ctx.globalAlpha = 1;
     }
   }
@@ -487,7 +581,8 @@
     dt = Math.min(.05, (now - (last || now)) / 1000); last = now; t += dt;
     const target = ptr.in && !calm ? (ptr.x / (W * S) - .5) * 2 : 0;
     par += (target - par) * Math.min(1, dt * 2.5);           // gli strati lontani seguono piano il mouse
-    drawScene(); pour(); sprout(); drawPlants(); drawBank(); drawFlies(); drawMotes(); drawDrops(); drawWater();
+    hour(); pour(); sprout();
+    drawSky(); drawWorld(); drawGlow(); drawWater();
     ctx.drawImage(buf, 0, 0, W * S, H * S);
     pals.forEach(think);
     ctx.save(); ctx.beginPath(); ctx.rect(0, WL * S, W * S, (H - WL) * S); ctx.clip();
@@ -511,17 +606,16 @@
     if (!held) return;
     const p = held; held = null; p.mode = "fall"; p.vx = p.svx / S * .3;
     if (p.press > 1.2) { // lasciato mentre è schiacciato: salta in aria, tanto più in alto quanto più era premuto
-      const k = Math.min(1, p.press / 9), w = unit(p) / S;
+      const k = Math.min(1, p.press / 9), ww = unit(p) / S;
       p.vy = -(120 + k * 230); p.st = 1 + .35 * k; p.vs = 0; p.sqz = 0; p.vz = 0; p.press = 0;
       if (k > .5) p.heart = 1.2;
-      for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1; bits.push({x: p.fx + side * 6 * w, y: G - 1, vx: side * rnd(10, 40), vy: rnd(-40, -10), life: .35}); }
+      for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1; bits.push({x: p.fx + side * 6 * ww, y: G - 1, vx: side * rnd(10, 40), vy: rnd(-40, -10), life: .35}); }
     } else { p.vy = 0; p.press = 0; p.sqz = 0; }
   };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && !ptr.down) ptr.in = false; });
   function follow(p) { // la collottola sotto il dito
-    const u = unit(p), pvx = (p.dir > 0 ? 8 : 7) * u;
-    const want = (ptr.y + 9 * u) / S;
+    const u = unit(p), pvx = (p.dir > 0 ? 8 : 7) * u, want = (ptr.y + 9 * u) / S;
     p.fx = (ptr.x - pvx + 7.5 * u) / S; p.fy = Math.min(G, want);
     p.press = Math.max(0, Math.min(10, want - G));   // quanto lo stai spingendo sotto il livello della terra
   }
@@ -536,7 +630,6 @@
         ready = true;
         clouds = [3, 17, 29].map((s, i) => ({img: cloudSprite(s), x: W * i / 3 + rnd(-10, 10), y: rnd(4, H * .25) | 0, v: rnd(1, 2.4)}));
         pals = [newPal(COLORS[0], 1), ...COLORS.slice(1).sort(() => Math.random() - .5).slice(0, 3).map(c => newPal(c, rnd(.67, 1.34)))];
-        // qualche piantina già nata, per non partire da un prato vuoto
         for (let i = 0; i < 4; i++) { const x = rnd(30, W - 30) | 0; for (let k = -3; k <= 3; k++) if (x + k < W) wet[x + k] = .9; }
         for (let i = 0; i < 60; i++) { dt = .1; sprout(); }
         plants.forEach(p => { p.g = Math.random() < .5 ? 1 : rnd(.3, .8); p.bloom = p.g === 1 ? 1 : 0; });
@@ -546,6 +639,7 @@
   }
   dlg.addEventListener("close", () => { cancelAnimationFrame(raf); raf = 0; });
   addEventListener("resize", () => { if (dlg.open) resize(); });
-  // in sola lettura, per i test: dove sono gli animaletti
-  window.Prato = {open, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode, sqz: +p.sqz.toFixed(2), vy: Math.round(p.vy)})); }};
+  // in sola lettura, per i test: dove sono gli animaletti, e un modo per vedere un'ora precisa
+  window.Prato = {open, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode, sqz: +p.sqz.toFixed(2), vy: Math.round(p.vy)})); },
+                  set ora(v) { day = v; }};
 })();
