@@ -15,7 +15,7 @@
 // e fiori; gli animaletti ci vivono, li prendi per la collottola e li lasci dove vuoi; spinti sotto
 // terra si schiacciano e, lasciati, saltano in aria.
 (() => {
-  const dlg = document.getElementById("prato"), cv = dlg.querySelector("canvas"), ctx = cv.getContext("2d");
+  const root = document.getElementById("prato"), cv = root.querySelector("canvas"), ctx = cv.getContext("2d");
   const layer = (w = 1, h = 1) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", {willReadFrequently: false})]; };
   const [buf, b] = layer();        // la scena intera, a bassa risoluzione
   const [wld, w] = layer();        // il mondo senza il cielo: si tinge con la luce dell'ora
@@ -98,6 +98,10 @@
                 "ABBBBBBBABBBABA", "ABBBBBBBBAAABBA", "ABBBBBBBBBBBBBA", "ABAAAAABAAAAABA"];
   const LEGS = [1, 4, 7, 13];
 
+  let intro = 1, pageBg = "#fcfcfb", running = false;
+  // l'entrata in scena: 0 → 1 in poco più di due secondi; seg(a, b) è il pezzo di quella corsa che va da a a b
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const seg = (a, z, back) => { const x = clamp01((intro - a) / (z - a)); if (back) { const c = 1.7; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; } return 1 - (1 - x) ** 3; };
   let S = 3, W = 0, H = 0, G = 0, WL = 0, t = 0, dt = .016, raf = 0, last = 0, par = 0, day = .08;
   let wet = [], plants = [], drops = [], bits = [], clouds = [], flies = [], motes = [], pals = [], stars = [], bugs = [];
   let light = {a: 0, tint: T.limone, night: 0, sun: 1};
@@ -247,7 +251,7 @@
     if (W !== oW) wet = Array.from({length: W}, (_, x) => wet[x] || 0);
     stars = Array.from({length: Math.round(W * G / 260)}, () => ({x: rnd(0, W) | 0, y: rnd(0, G * .7) | 0, big: Math.random() < .15, ph: rnd(0, 6)}));
     paintLayers();
-    pals.forEach(p => { p.fx = Math.min(W - 8, Math.max(8, p.fx)); if (p.mode !== "held") p.fy = G; });
+    pals.forEach(p => { p.fx = Math.min(W - 8, Math.max(8, p.fx)); if (p.mode !== "held" && !(p.wait > 0)) p.fy = G; });
     plants = plants.filter(p => p.x < W - 2);
   }
 
@@ -264,6 +268,7 @@
   function drawSky() {
     b.drawImage(skies[light.from], 0, 0);
     if (light.from !== light.to) { b.globalAlpha = light.f; b.drawImage(skies[light.to], 0, 0); b.globalAlpha = 1; }
+    if (intro < 1) { b.globalAlpha = 1 - seg(.4, .85); b.fillStyle = pageBg; b.fillRect(0, 0, W, H); b.globalAlpha = 1; }   // il cielo si accende dopo
     // stelle: puntini e qualche crocetta che scintilla
     if (light.night > .05) for (const s of stars) {
       b.globalAlpha = light.night * (.5 + .5 * Math.sin(t * 2 + s.ph));
@@ -288,22 +293,24 @@
     w.clearRect(0, 0, W, H);
     for (const c of clouds) {
       c.x += c.v * dt; if (c.x > W + 4) { c.x = -c.img.width - 4; c.y = rnd(4, H * .25) | 0; }
-      w.drawImage(c.img, Math.round(c.x - par), c.y);
+      w.globalAlpha = seg(.5, .9); w.drawImage(c.img, Math.round(c.x - par), c.y); w.globalAlpha = 1;
     }
-    w.drawImage(farC, Math.round(-8 - par * 2), 0);
-    w.drawImage(wood1C, Math.round(-8 - par * 4), 0);
+    // entrando in scena: le colline e i boschi salgono da dietro la riva, uno dopo l'altro
+    w.drawImage(farC, Math.round(-8 - par * 2), Math.round((1 - seg(.15, .6)) * H * .55));
+    w.drawImage(wood1C, Math.round(-8 - par * 4), Math.round((1 - seg(.25, .7)) * H * .4));
     const sunny = 1 - Math.min(1, light.a * 3 + light.night);   // raggi di luce solo col sole alto
     if (sunny > .05) {
       w.fillStyle = E.raggi;
       for (let i = 0; i < 2; i++) {
-        w.globalAlpha = sunny * (calm ? .1 : .07 + .05 * Math.sin(t * .4 + i * 2));
+        w.globalAlpha = seg(.6, 1) * sunny * (calm ? .1 : .07 + .05 * Math.sin(t * .4 + i * 2));
         const x0 = W * (.25 + i * .35);
         w.beginPath(); w.moveTo(x0, 0); w.lineTo(x0 + 9, 0); w.lineTo(x0 + 9 + H * .55, G); w.lineTo(x0 + H * .55, G); w.fill();
       }
       w.globalAlpha = 1;
     }
-    w.drawImage(wood2C, Math.round(-14 - par * 6), 0);
-    w.drawImage(treeC, 0, 0);
+    w.drawImage(wood2C, Math.round(-14 - par * 6), Math.round((1 - seg(.35, .78)) * H * .3));
+    const tg = seg(.45, .92, true);            // i due alberi crescono dal piede, con un piccolo rimbalzo
+    if (tg > .01) { w.save(); w.translate(0, G + 1); w.scale(1, tg); w.translate(0, -G - 1); w.drawImage(treeC, 0, 0); w.restore(); }
     drawPlants(); drawBank(); drawFlies(); drawDrops();
     // la luce dell'ora: una velatura che tocca solo ciò che c'è (il cielo ha già il suo colore)
     if (light.a > .01) { w.globalCompositeOperation = "source-atop"; w.globalAlpha = light.a; w.fillStyle = light.tint; w.fillRect(0, 0, W, H); w.globalAlpha = 1; w.globalCompositeOperation = "source-over"; }
@@ -440,6 +447,9 @@
     outline(p.cv, INK);
   }
   function drawPlants() {
+    const pg = seg(.55, .95, true);
+    if (pg < .01) return;
+    w.save(); w.translate(0, G + 2); w.scale(1, pg); w.translate(0, -G - 2);   // in entrata spuntano tutte insieme
     for (const p of plants) {
       const m = Math.min(1, wet[p.x] * 1.6);
       if (p.g < 1) p.g = Math.min(1, p.g + dt * (p.f.tree ? .03 : .055) * m);
@@ -452,6 +462,7 @@
       w.drawImage(p.cv, 0, cut, p.cv.width, ch - cut, X, Y + cut, p.cv.width, ch - cut);
       w.drawImage(p.cv, 0, 0, p.cv.width, cut, X + sway, Y, p.cv.width, cut);
     }
+    w.restore();
   }
 
   // ---------- farfalle: arrivano di giorno, quando ci sono fiori aperti ----------
@@ -511,6 +522,7 @@
   const unit = p => Math.max(2, Math.round(S * p.k));
 
   function think(p) {
+    if (p.wait > 0) { p.wait -= dt; return; }       // ancora in cielo, aspetta il suo turno per scendere
     p.blink -= dt; if (p.blink < -.12) p.blink = rnd(2.5, 5.5);
     p.sq += -p.sq * 9 * dt; p.shake = Math.max(0, p.shake - dt); p.heart = Math.max(0, p.heart - dt);
     if (p.mode === "held") return heldPhysics(p);
@@ -586,9 +598,41 @@
       ctx.globalAlpha = 1;
     }
   }
+  // ---------- i pensieri: ogni tanto a un animaletto fermo ne viene uno (la lista è nella pagina) ----------
+  let nextThought = 4;
+  function drawThoughts() {
+    const list = window.PENSIERI || ["zzzz..."];
+    if ((nextThought -= dt) < 0) {
+      nextThought = rnd(6, 13);
+      const free = pals.filter(p => !p.say && !(p.wait > 0) && (p.mode === "idle" || p.mode === "smell" || p.mode === "walk"));
+      if (free.length) { const text = pick(list); pick(free).say = {text, t: 0, life: 1.2 + text.length * .055 + 2.2}; }
+    }
+    const fs = Math.max(12, Math.round(S * 3.4));
+    ctx.font = `700 ${fs}px ui-monospace,"Cascadia Mono",Consolas,monospace`; ctx.textBaseline = "top";
+    for (const p of pals) {
+      if (!p.say) continue;
+      const q = p.say; q.t += dt;
+      if (q.t > q.life || p.mode === "held" || p.mode === "fall") { p.say = null; continue; }
+      const shown = calm ? q.text : q.text.slice(0, Math.max(0, Math.floor((q.t - .15) / .055)));
+      const u = unit(p), pad = Math.round(fs * .5), bw = Math.round(ctx.measureText(q.text).width) + pad * 2, bh = fs + pad * 2 - 2;
+      // sopra la testa, spostata di lato quanto basta a restare dentro il prato
+      let x = Math.round(p.fx * S - bw * .2), y = Math.round(p.fy * S - 10 * u - bh - fs * 1.6);
+      x = Math.max(6, Math.min(cv.width - bw - 6, x)); y = Math.max(6, y);
+      const pop = Math.min(1, q.t / .15, (q.life - q.t) / .2);
+      ctx.globalAlpha = pop;
+      const frameBox = (bx, by, w2, h2) => { ctx.fillStyle = INK; ctx.fillRect(bx - 4, by - 4, w2 + 8, h2 + 8); ctx.fillStyle = E.nuvole.light; ctx.fillRect(bx - 2, by - 2, w2 + 4, h2 + 4); ctx.fillStyle = INK; ctx.fillRect(bx, by, w2, h2); };
+      frameBox(x, y, bw, bh);
+      const cx = Math.round(p.fx * S), cy = Math.round(p.fy * S - 10 * u);   // due puntini verso la testa
+      frameBox(Math.round((x + bw * .2 + cx) / 2), y + bh + Math.round(fs * .35), Math.round(fs * .45), Math.round(fs * .45));
+      frameBox(Math.round(cx - fs * .1), Math.round((y + bh + cy) / 2 + fs * .45), Math.round(fs * .25), Math.round(fs * .25));
+      ctx.fillStyle = E.nuvole.light; ctx.fillText(shown, x + pad, y + pad - 1);
+      ctx.globalAlpha = 1;
+    }
+  }
   function palAt(x, y) { // x, y in px dello schermo
     for (let i = pals.length - 1; i >= 0; i--) {
       const p = pals[i], u = unit(p);
+      if (p.wait > 0) continue;
       if (Math.abs(x - p.fx * S) < 8.5 * u && y < p.fy * S + u && y > p.fy * S - 10.5 * u) return p;
     }
   }
@@ -616,6 +660,7 @@
   // ---------- il ciclo ----------
   function frame(now) {
     dt = Math.min(.05, (now - (last || now)) / 1000); last = now; t += dt;
+    if (intro < 1) intro = calm ? 1 : Math.min(1, intro + dt / 2.4);
     const target = ptr.in && !calm ? (ptr.x / (W * S) - .5) * 2 : 0;
     par += (target - par) * Math.min(1, dt * 2.5);           // gli strati lontani seguono piano il mouse
     hour(); pour(); sprout();
@@ -623,9 +668,10 @@
     ctx.drawImage(buf, 0, 0, W * S, H * S);
     pals.forEach(think);
     ctx.save(); ctx.beginPath(); ctx.rect(0, WL * S, W * S, (H - WL) * S); ctx.clip();
-    pals.forEach(p => { if (p.mode !== "held") drawPal(p, true); });
+    pals.forEach(p => { if (p.mode !== "held" && !(p.wait > 0)) drawPal(p, true); });
     ctx.restore();
-    [...pals].sort((a, c) => (a === held) - (c === held)).forEach(p => drawPal(p, false));
+    [...pals].filter(p => !(p.wait > 0)).sort((a, c) => (a === held) - (c === held)).forEach(p => drawPal(p, false));
+    drawThoughts();
     drawCan();
     raf = requestAnimationFrame(frame);
   }
@@ -658,25 +704,32 @@
   }
 
   // ---------- apri / chiudi ----------
-  let ready = false;
-  function open() {
-    if (!dlg.open) dlg.showModal();
-    requestAnimationFrame(() => {
-      resize();
-      if (!ready) {
-        ready = true;
-        clouds = [3, 17, 29].map((s, i) => ({img: cloudSprite(s), x: W * i / 3 + rnd(-10, 10), y: rnd(4, H * .25) | 0, v: rnd(1, 2.4)}));
-        pals = [newPal(COLORS[0], 1), ...COLORS.slice(1).sort(() => Math.random() - .5).slice(0, 3).map(c => newPal(c, rnd(.67, 1.34)))];
-        for (let i = 0; i < 4; i++) { const x = rnd(30, W - 30) | 0; for (let k = -3; k <= 3; k++) if (x + k < W) wet[x + k] = .9; }
-        for (let i = 0; i < 60; i++) { dt = .1; sprout(); }
-        plants.forEach(p => { p.g = Math.random() < .5 ? 1 : rnd(.3, .8); p.bloom = p.g === 1 ? 1 : 0; });
-      }
-      last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
-    });
+  // gli animaletti della pagina entrano nel prato: stesso posto nella tavolozza, stessa taglia
+  const PAGE = ["#ffe37f", "#ffb3c7", "#a8e6c1", "#a9d4ff", "#cdb8ff", "#ffc89a", "#d7f07a"];
+  const fromPage = c => COLORS[Math.max(0, PAGE.indexOf(c.color.toLowerCase()))];
+  let ready = false, lastW = 0;
+  function open({crew = [], bg} = {}) {
+    if (bg) pageBg = bg;
+    running = true; intro = calm ? 1 : 0;
+    resize(); lastW = Math.round(cv.getBoundingClientRect().width);
+    if (!ready) {
+      ready = true;
+      clouds = [3, 17, 29].map((s, i) => ({img: cloudSprite(s), x: W * i / 3 + rnd(-10, 10), y: rnd(4, H * .25) | 0, v: rnd(1, 2.4)}));
+      for (let i = 0; i < 4; i++) { const x = rnd(30, W - 30) | 0; for (let k = -3; k <= 3; k++) if (x + k < W) wet[x + k] = .9; }
+      for (let i = 0; i < 60; i++) { dt = .1; sprout(); }
+      plants.forEach(p => { p.g = Math.random() < .5 ? 1 : rnd(.3, .8); p.bloom = p.g === 1 ? 1 : 0; });
+    }
+    // chi è nuovo arriva dalla pagina; se sono pochi, se ne aggiunge qualcuno
+    crew.slice(pals.length).forEach(c => pals.push(newPal(fromPage(c), Math.max(.6, Math.min(1.35, c.k)))));
+    while (pals.length < 4) pals.push(newPal(pick(COLORS), rnd(.67, 1.34)));
+    // ogni volta che si apre, scendono tutti dal cielo, uno dopo l'altro, quando il prato è già cresciuto
+    if (!calm) pals.forEach((p, i) => { p.mode = "fall"; p.wait = 1.3 + i * .16; p.fy = -14; p.vy = 0; p.vx = 0; p.ang = rnd(-.3, .3); p.press = p.sqz = 0; p.fx = Math.min(W - 10, Math.max(10, p.fx)); });
+    held = null;
+    last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
-  dlg.addEventListener("close", () => { cancelAnimationFrame(raf); raf = 0; });
-  addEventListener("resize", () => { if (dlg.open) resize(); });
+  function close() { running = false; cancelAnimationFrame(raf); raf = 0; held = null; ptr.down = false; ptr.in = false; }
+  new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (running && r.width && Math.round(r.width) !== lastW) { lastW = Math.round(r.width); resize(); } }).observe(cv);
   // in sola lettura, per i test: dove sono gli animaletti, e un modo per vedere un'ora precisa
-  window.Prato = {open, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode, sqz: +p.sqz.toFixed(2), vy: Math.round(p.vy)})); },
+  window.Prato = {open, close, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode, sqz: +p.sqz.toFixed(2), vy: Math.round(p.vy)})); },
                   set ora(v) { day = v; }};
 })();

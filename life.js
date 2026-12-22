@@ -42,16 +42,29 @@
       } else shape(ORG[Math.random() * ORG.length | 0]).forEach(([dx, dy]) => put(x + dx, y + dy));
     };
 
+    // il pannello si stringe o si allarga (quando si apre il prato): le cellule restano dove sono,
+    // attaccate al bordo esterno dello schermo; quelle che finiscono fuori spariscono, come spinte via
+    const outer = cv.classList.contains("r");
     const size = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
-      // stessa griglia di prima (es. la barra del browser sul telefono): non ricominciare da capo
-      if (a && Math.floor(r.width / CELL) === W && Math.floor(r.height / CELL) === H) return;
+      const nw = Math.max(4, Math.floor(r.width / CELL)), nh = Math.max(4, Math.floor(r.height / CELL));
+      if (a && nw === W && nh === H) return;
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      W = Math.max(4, Math.floor(r.width / CELL)); H = Math.max(4, Math.floor(r.height / CELL));
-      a = new Uint8Array(W * H); b = new Uint8Array(W * H); fade = new Float32Array(W * H);
-      const n = Math.max(3, Math.round(W * H / 260));
+      const first = !a, na = new Uint8Array(nw * nh), nf = new Float32Array(nw * nh);
+      if (a) {
+        const ox = outer ? nw - W : 0, oy = outer ? nh - H : 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const X = x + ox, Y = y + oy;
+          if (X < 0 || Y < 0 || X >= nw || Y >= nh) continue;
+          na[Y * nw + X] = a[y * W + x]; nf[Y * nw + X] = fade[y * W + x];
+        }
+      }
+      const grew = a ? Math.max(0, nw * nh - W * H) : nw * nh;
+      W = nw; H = nh; a = na; b = new Uint8Array(W * H); fade = nf;
+      const n = first ? Math.max(3, Math.round(grew / 260)) : Math.round(grew / 260);              // nello spazio nuovo nasce qualcosa
       for (let i = 0; i < n; i++) organism();
+      if (!n && a.every(v => !v)) organism();
       ink = getComputedStyle(cv).color;
     };
 
@@ -97,15 +110,14 @@
   } else {
     let t0 = 0;
     const loop = (t) => {
-      // fermo mentre il gioco è aperto: è coperto, e il tempo di calcolo serve al gioco
-      const paused = document.getElementById("prato")?.open;
-      if (!paused && t - t0 > 1000 / SPEED) { t0 = t; worlds.forEach(w => { w.step(); w.draw(); }); }
+      if (t - t0 > 1000 / SPEED) { t0 = t; worlds.forEach(w => { w.step(); w.draw(); }); }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   }
 
-  let rt;
-  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => worlds.forEach(w => { w.size(); w.draw(); }), 200); });
+  // ogni cambio di misura, anche fotogramma per fotogramma mentre i pannelli si stringono
+  const ro = new ResizeObserver(() => worlds.forEach(w => { w.size(); w.draw(); }));
+  document.querySelectorAll("canvas.life").forEach(c => ro.observe(c));
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => worlds.forEach(w => w.recolor()));
 })();

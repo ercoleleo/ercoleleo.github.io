@@ -8,7 +8,11 @@
 --bg:light-dark(#fcfcfb,#141312);--ink:light-dark(#000000,#ece9e2);--soft:light-dark(#5e5e5c,#a39e94);
 --line:light-dark(#e8e8e5,#2b2926);--rule:light-dark(#000000,#ece9e2);
 --sea:light-dark(#efefec,#191816);--land:light-dark(#ffffff,#22201d);--border:light-dark(#dededa,#35322d);
---cell:light-dark(#000000,#ece9e2);--side:clamp(120px,22vw,340px)}
+--cell:light-dark(#000000,#ece9e2);--side-to:clamp(120px,22vw,340px);--side:var(--side-to);--strip-to:84px;--strip:var(--strip-to);
+  transition:--side 1s cubic-bezier(.65,0,.25,1),--strip 1s cubic-bezier(.65,0,.25,1)}
+@property --side{syntax:"<length>";inherits:true;initial-value:0px}
+@property --strip{syntax:"<length>";inherits:true;initial-value:0px}
+html.playing{--side-to:clamp(36px,5vw,80px);--strip-to:28px}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{min-height:100vh;min-height:100dvh}
@@ -22,7 +26,7 @@ a:hover{text-decoration-thickness:2px}
 .life.l{left:0;border-right:1px solid var(--rule)}
 .life.r{right:0;border-left:1px solid var(--rule)}
 
-main{margin-inline:var(--side);padding:clamp(40px,9vh,96px) clamp(20px,4vw,56px) 48px;display:flex;flex-direction:column;align-items:center}
+main{position:relative;z-index:1;margin-inline:var(--side-to);padding:clamp(40px,9vh,96px) clamp(20px,4vw,56px) 48px;display:flex;flex-direction:column;align-items:center}
 .card{width:100%;max-width:520px}
 h1{font-size:clamp(36px,5vw,56px);line-height:1.04;font-weight:800;letter-spacing:-.03em;margin:0 0 6px}
 .where{color:var(--soft);margin:0 0 28px;display:flex;align-items:center;gap:8px}
@@ -45,8 +49,8 @@ figcaption{margin-top:8px;font-size:13px;color:var(--soft)}
 
 /* su schermi stretti i pannelli diventano due fasce, sopra e sotto */
 @media (max-width:760px){
-  :root{--side:0px}
-  .life{position:static;flex:none;width:100%;height:84px;border:0}
+  :root,html.playing{--side-to:0px}
+  .life{position:static;flex:none;width:100%;height:var(--strip);border:0}
   .life.l{border-bottom:1px solid var(--rule)}
   .life.r{border-top:1px solid var(--rule)}
   body{display:flex;flex-direction:column}
@@ -101,47 +105,48 @@ h1{display:flex;align-items:flex-end;gap:.32em;flex-wrap:wrap}
 .play-btn span{font-weight:500;opacity:.7}
 .play-btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--line)}
 .play-btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--line)}
-#prato{padding:0;border:3px solid var(--ink);border-radius:4px;background:var(--bg);color:var(--ink);width:min(960px,calc(100vw - 32px));max-width:none;box-shadow:6px 6px 0 rgb(0 0 0/.18)}
-#prato::backdrop{background:rgb(20 19 18/.55)}
-#prato[open]{animation:pop .25s cubic-bezier(.2,.8,.3,1.2)}
-@keyframes pop{from{transform:scale(.96);opacity:0}}
-#prato header{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-bottom:3px solid var(--ink)}
-#prato header span{color:var(--soft);font-size:13px;margin-right:auto}
-#prato .x{margin-left:auto;width:34px;height:34px;border:0;background:none;color:inherit;font:700 24px/1 Inter,sans-serif;cursor:pointer;border-radius:3px}
-#prato .x:hover{background:var(--line)}
-#prato canvas{display:block;width:100%;height:clamp(280px,62vh,560px);touch-action:none;cursor:none}
-@media (max-width:760px){#prato{width:calc(100vw - 16px)}#prato header span{display:none}#prato canvas{height:70vh}}
+/* il prato vive dentro la pagina: premendo "Il prato" le altre parti gli fanno posto e lui cresce dal basso */
+.meadow{position:relative;margin-top:28px;height:0;overflow:hidden;border:3px solid var(--ink);border-radius:4px;background:var(--bg);opacity:0;
+  transition:height 1s .3s cubic-bezier(.65,0,.25,1),margin-bottom 1s .3s cubic-bezier(.65,0,.25,1),opacity .25s .3s}
+.meadow.on{opacity:1}
+.meadow[hidden]{display:none}
+.meadow canvas{position:absolute;left:0;right:0;bottom:0;display:block;width:100%;height:var(--mh);touch-action:none;cursor:none}
+.meadow-bar{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:var(--soft);opacity:0;transition:opacity .4s}
+.meadow-bar strong{color:var(--ink);font-size:15px}
+.meadow-bar .x{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:2px solid var(--ink);border-radius:3px;background:none;color:var(--ink);font:700 14px Inter,sans-serif;cursor:pointer}
+.meadow-bar .x:hover{background:var(--ink);color:var(--bg)}
+.meadow-bar[hidden]{display:none}
+html.playing .meadow-bar.on{opacity:1}
+:root{--mh:clamp(300px,64vh,580px)}
+@media (max-width:760px){:root{--mh:62vh}.meadow-bar span{display:none}}
 
-/* la faccina di TAO, accanto ai contatti: galleggia piano, con un alone chiaro che si accende al passaggio */
-.contatti{position:relative}
-.tao{position:absolute;right:clamp(4px,3%,24px);top:50%;width:78px;height:90px;margin-top:-50px;cursor:default;z-index:1}
-.tao img{position:relative;display:block;width:100%;height:auto;image-rendering:pixelated;animation:float 3.6s ease-in-out infinite;transition:filter .5s}
-.tao .halo{position:absolute;left:50%;top:44%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,#fff 0 38%,rgb(255 255 255/.85) 50%,rgb(255 255 255/0) 70%);
-  box-shadow:0 0 0 1px rgb(0 0 0/.03),0 10px 40px -8px rgb(0 0 0/.12);opacity:.85;transform:scale(.9);
-  animation:breathe 3.6s ease-in-out infinite;transition:opacity .5s,box-shadow .5s,transform .6s cubic-bezier(.3,1.4,.5,1)}
-.tao .shadow{position:absolute;left:50%;bottom:-16px;width:46px;height:7px;margin-left:-23px;border-radius:50%;background:rgb(0 0 0/.12);filter:blur(2px);animation:shade 3.6s ease-in-out infinite}
-.tao .halo::after{content:"";position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,#fff 0 34%,rgb(255 255 255/.9) 46%,rgb(255 255 255/.45) 58%,rgb(255 255 255/0) 70%);opacity:0;transition:opacity .5s}
-.tao:hover .halo{opacity:1;transform:scale(1.1)}
-.tao:hover .halo::after{opacity:1}
-.tao:hover img{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #fff)}
-/* nuvoletta del pensiero, come una finestra di dialogo da gioco a pixel */
-.tao .say{position:absolute;z-index:2;right:calc(100% + 44px);top:4px;padding:9px 13px 10px;background:#000;color:#fff;border:3px solid #fff;box-shadow:0 0 0 2px #000,4px 4px 0 2px rgb(0 0 0/.18);
-  font:700 16px/1.2 ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;letter-spacing:.02em;white-space:nowrap;-webkit-font-smoothing:none;
-  opacity:0;transform:translate(6px,4px);transition:opacity .2s steps(3),transform .2s steps(3);pointer-events:none}
-.tao .say .txt{display:inline-block}
-.tao .say i{position:absolute;background:#000;border:2px solid #fff;box-shadow:0 0 0 2px #000}
-.tao .say .d1{width:12px;height:12px;right:-23px;top:30px}
-.tao .say .d2{width:7px;height:7px;right:-38px;top:46px}
-.tao.talk .say{opacity:1;transform:none}
-@keyframes float{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-9px) rotate(1.5deg)}}
-@keyframes breathe{0%,100%{scale:1}50%{scale:1.04}}
-@keyframes shade{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.7);opacity:.55}}
-@media(max-width:520px){
-  .tao{width:46px;height:53px;margin-top:-30px;right:6px}
-  .tao .halo{width:84px;height:84px;margin:-42px 0 0 -42px}
-  .tao .shadow{width:28px;margin-left:-14px;bottom:-11px}
-  .tao .say{font-size:13px;right:calc(100% + 30px);top:-46px;white-space:normal;width:max-content;max-width:62vw}
-  .tao .say .d1{width:9px;height:9px;right:-18px;top:auto;bottom:-8px}.tao .say .d2{width:5px;height:5px;right:-29px;top:auto;bottom:-20px}
+/* i pensieri degli animaletti: una nuvoletta come una finestra di dialogo da gioco a pixel */
+.pal{position:relative}
+.think{position:absolute;z-index:7;left:55%;bottom:calc(100% + 2px);padding:6px 10px 7px;background:#000;color:#fff;border:2px solid #fff;box-shadow:0 0 0 2px #000,3px 3px 0 2px rgb(0 0 0/.16);
+  font:700 13px/1.2 ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;letter-spacing:.02em;white-space:nowrap;-webkit-font-smoothing:none;
+  pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .2s steps(3),transform .2s steps(3)}
+.think .txt{display:inline-block}
+.think i{position:absolute;background:#000;border:2px solid #fff;box-shadow:0 0 0 2px #000}
+.think .d1{width:9px;height:9px;left:4px;bottom:-15px}
+.think .d2{width:5px;height:5px;left:-5px;bottom:-25px}
+.think.left{left:auto;right:55%}.think.left .d1{left:auto;right:4px}.think.left .d2{left:auto;right:-5px}
+.think.on{opacity:1;transform:none}
+
+/* mentre si gioca: la scheda si allarga, la mappa si fa piccola accanto al nome, il prato prende tutta la riga */
+html.playing .card{max-width:1040px;display:grid;grid-template-columns:1fr clamp(130px,22%,220px);column-gap:clamp(20px,4%,40px);align-items:start}
+html.playing .card>:is(h1,.where,.contatti){grid-column:1}
+html.playing .card>figure{grid-column:2;grid-row:1/span 3;margin:0}
+html.playing .card>:is(.meadow,.meadow-bar){grid-column:1/-1}
+html.playing .play-btn{display:none}
+@media (max-width:760px){
+  html.playing .card{grid-template-columns:1fr 92px}
+  html.playing .card>figure{grid-row:1/span 2}
+  html.playing .card>.contatti{grid-column:1/-1}
+  html.playing .card>figure figcaption{display:none}
 }
-@media (prefers-reduced-motion:reduce){.tao *{animation:none!important;transition:none!important}}
+/* gli animaletti della pagina saltano nel prato, e tornano quando lo chiudi */
+.pal.away{animation:away .45s cubic-bezier(.3,0,.6,1) forwards;pointer-events:none}
+@keyframes away{30%{transform:translateY(-18px)}100%{transform:translateY(60px);opacity:0;visibility:hidden}}
+.pal.back{animation:back .4s cubic-bezier(.2,.8,.3,1.3)}
+@keyframes back{from{transform:translateY(-14px) scale(.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){:root{transition:none}.meadow{transition:none}.pal.away{animation:none;visibility:hidden}.pal.back{animation:none}}
