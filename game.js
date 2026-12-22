@@ -377,7 +377,7 @@
   function newPal(color, k) {
     return {color, k, fx: rnd(30, W - 30), fy: G, dir: Math.random() < .5 ? 1 : -1, mode: "idle", timer: rnd(.5, 2),
             tx: 0, step: 0, blink: rnd(2, 5), ang: 0, va: 0, leg: 0, vl: 0, st: 1, vs: 0, sq: 0, vy: 0, vx: 0,
-            shake: 0, heart: 0, px: 0, pvx: 0, svx: 0};
+            shake: 0, heart: 0, px: 0, pvx: 0, svx: 0, press: 0, sqz: 0, vz: 0};
   }
   const unit = p => Math.max(2, Math.round(S * p.k));
 
@@ -389,7 +389,7 @@
       p.vy += 900 * dt; p.fy += p.vy * dt; p.fx = Math.min(W - 8, Math.max(8, p.fx + p.vx * dt));
       p.va += (-p.ang * 30 - p.va * 3) * dt; p.ang += p.va * dt;
       p.st += (1 - p.st) * 8 * dt; p.leg *= 1 - 8 * dt;
-      if (p.fy >= G) { p.fy = G; p.vy = 0; p.sq = calm ? 0 : 1; p.mode = "idle"; p.timer = rnd(.6, 1.4); }
+      if (p.vy > 0 && p.fy >= G) { p.fy = G; p.vy = 0; p.sq = calm ? 0 : 1; p.mode = "idle"; p.timer = rnd(.6, 1.4); }
       return;
     }
     p.ang *= 1 - 10 * dt; p.st += (1 - p.st) * 10 * dt; p.leg *= 1 - 10 * dt;
@@ -409,6 +409,14 @@
     }
   }
   function heldPhysics(p) { // lo stesso pendolo della pagina, appeso alla collottola
+    // schiacciato contro la terra: una molla che segue quanto lo spingi giù, con un piccolo tremolio
+    const target = Math.min(1, p.press / 9);
+    p.vz += ((target - p.sqz) * 260 - p.vz * 13) * dt; p.sqz = Math.max(0, p.sqz + p.vz * dt);
+    if (p.press > 0) {
+      p.ang *= 1 - 14 * dt; p.va = 0; p.leg *= 1 - 14 * dt; p.st += (1 - p.st) * 14 * dt; p.vs = 0;
+      p.pvx = p.px; p.svx = 0;
+      return;
+    }
     const v = (p.px - p.pvx) / dt; p.pvx = p.px;
     const sv = p.svx + (v - p.svx) * Math.min(1, dt * 18), ax = (sv - p.svx) / dt; p.svx = sv;
     let w = p.va;
@@ -418,7 +426,7 @@
     p.vs += ((1.07 - p.st) * 180 - p.vs * 9) * dt; p.st += p.vs * dt;
   }
   function drawPal(p, mirror) {
-    const u = unit(p), hang = p.mode === "held" || p.mode === "fall";
+    const u = unit(p), squashed = p.mode === "held" && p.press > 0, hang = (p.mode === "held" && !squashed) || p.mode === "fall";
     const lift = hang ? 0 : (p.mode === "walk" ? (p.step * 5 | 0) % 2 : ((t * .36 + p.k) % 1 > .55 ? 1 : 0));
     const eyes = p.mode === "held" || p.mode === "smell" ? "closed" : p.blink < 0 ? "shut" : "open";
     const sp = sprite(p.color, u, lift, eyes, !hang);
@@ -426,10 +434,12 @@
     ctx.save();
     if (mirror) { ctx.translate(0, 2 * WL * S); ctx.scale(1, -1); ctx.globalAlpha = .8; }   // capovolto attorno al pelo dell'acqua
     ctx.translate(Math.round(p.fx * S - 7.5 * u + shx), Math.round(p.fy * S - 9 * u));
-    if (p.ang || p.st !== 1 || p.sq > .01) {
+    if (p.ang || p.st !== 1 || p.sq > .01 || p.sqz > .01) {
       const pvx = (p.dir > 0 ? 8 : 7) * u;
       ctx.translate(pvx, 0); ctx.rotate(p.ang); ctx.scale(1, p.st); ctx.translate(-pvx, 0);
-      ctx.translate(7.5 * u, 9 * u); ctx.scale(1 + p.sq * .25, 1 - p.sq * .25); ctx.translate(-7.5 * u, -9 * u);
+      // schiacciamento all'atterraggio e quando lo spingi nella terra: più largo e più basso, i piedi fermi
+      const sx = 1 + p.sq * .25 + p.sqz * .4, sy = 1 - p.sq * .25 - p.sqz * .38;
+      ctx.translate(7.5 * u, 9 * u); ctx.scale(sx, Math.max(.5, sy)); ctx.translate(-7.5 * u, -9 * u);
     }
     if (p.dir < 0) { ctx.translate(15 * u, 0); ctx.scale(-1, 1); }
     ctx.drawImage(mirror ? sp.dark : sp.img, 0, -u);
@@ -498,13 +508,22 @@
   cv.addEventListener("pointermove", e => { pos(e); ptr.in = true; if (held) { held.px = ptr.x; follow(held); } });
   const up = () => {
     ptr.down = false;
-    if (held) { held.mode = "fall"; held.vy = 0; held.vx = held.svx / S * .3; held = null; }
+    if (!held) return;
+    const p = held; held = null; p.mode = "fall"; p.vx = p.svx / S * .3;
+    if (p.press > 1.2) { // lasciato mentre è schiacciato: salta in aria, tanto più in alto quanto più era premuto
+      const k = Math.min(1, p.press / 9), w = unit(p) / S;
+      p.vy = -(120 + k * 230); p.st = 1 + .35 * k; p.vs = 0; p.sqz = 0; p.vz = 0; p.press = 0;
+      if (k > .5) p.heart = 1.2;
+      for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1; bits.push({x: p.fx + side * 6 * w, y: G - 1, vx: side * rnd(10, 40), vy: rnd(-40, -10), life: .35}); }
+    } else { p.vy = 0; p.press = 0; p.sqz = 0; }
   };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && !ptr.down) ptr.in = false; });
   function follow(p) { // la collottola sotto il dito
     const u = unit(p), pvx = (p.dir > 0 ? 8 : 7) * u;
-    p.fx = (ptr.x - pvx + 7.5 * u) / S; p.fy = Math.min(G, (ptr.y + 9 * u) / S);
+    const want = (ptr.y + 9 * u) / S;
+    p.fx = (ptr.x - pvx + 7.5 * u) / S; p.fy = Math.min(G, want);
+    p.press = Math.max(0, Math.min(10, want - G));   // quanto lo stai spingendo sotto il livello della terra
   }
 
   // ---------- apri / chiudi ----------
@@ -528,5 +547,5 @@
   dlg.addEventListener("close", () => { cancelAnimationFrame(raf); raf = 0; });
   addEventListener("resize", () => { if (dlg.open) resize(); });
   // in sola lettura, per i test: dove sono gli animaletti
-  window.Prato = {open, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode})); }};
+  window.Prato = {open, get pals() { return pals.map(p => ({x: p.fx * S, y: p.fy * S, u: unit(p), mode: p.mode, sqz: +p.sqz.toFixed(2), vy: Math.round(p.vy)})); }};
 })();
