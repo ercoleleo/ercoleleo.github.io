@@ -1,45 +1,49 @@
 // Il prato: un piccolo gioco a pixel, visto di lato.
-// Stile: tavolozza ridotta e polverosa (il colore più scuro è un indaco, mai il nero), alberi fatti di
-// grappoli illuminati dall'alto a sinistra, lontananza che sfuma nel viola, il Vesuvio nella foschia,
-// strati che si spostano col mouse, e uno stagno in basso che riflette tutto.
+// Stile: poche tinte polverose (il colore più scuro è un indaco, mai il nero), alberi a grappoli
+// illuminati dall'alto a sinistra, lontananza nel viola, il Vesuvio nella foschia, strati che si
+// spostano col mouse, uno stagno che riflette tutto.
+// Tecnica, come nei giochi a pixel che girano lisci: quasi tutto è un'immagine già pronta disegnata
+// in un colpo solo (cielo, colline, boschi, riva, animaletti, ogni pianta finché non cresce), il mondo
+// è una tela piccola ingrandita una volta sola, e niente filtri durante il gioco.
 // Si gioca così: tieni premuto per annaffiare; dove la terra resta bagnata nascono e crescono piante
 // e fiori; gli animaletti ci vivono e li puoi prendere per la collottola e lasciare dove vuoi.
 (() => {
   const dlg = document.getElementById("prato"), cv = dlg.querySelector("canvas"), ctx = cv.getContext("2d");
-  const buf = document.createElement("canvas"), b = buf.getContext("2d");   // il mondo, a bassa risoluzione
-  const layer = () => { const c = document.createElement("canvas"); return [c, c.getContext("2d")]; };
-  const [skyC, skyG] = layer(), [farC, farG] = layer(), [wood1C, wood1G] = layer(), [wood2C, wood2G] = layer(), [treeC, treeG] = layer();
+  const layer = (w = 1, h = 1) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; };
+  const [buf, b] = layer();                                     // il mondo, a bassa risoluzione
+  const [skyC, skyG] = layer(), [farC, farG] = layer(), [wood1C, wood1G] = layer(), [wood2C, wood2G] = layer();
+  const [treeC, treeG] = layer(), [bankC, bankG] = layer(), [reflC, reflG] = layer();
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ---------- tavolozza ----------
+  // ---------- tavolozza: poche tinte ----------
   const INK = "#2e2a45";
   const P = {
-    sky: ["#6f95c0", "#7fa3c9", "#93b4d3", "#acc5db", "#c6d5dc", "#dadfd6"],
-    cloud: ["#9aa7c8", "#b9c3d8", "#d7d8dc", "#ece5d3", "#f6f0e0"],
-    haze: ["#a5abd0", "#b3bad8", "#c2c8de"],                 // il Vesuvio e i monti lontani
-    wood1: ["#8288b9", "#9097c3", "#9ea6cc"],                // bosco lontano, quasi cielo
-    wood2: ["#4f4d7d", "#5e5d8e", "#6f709f", "#4a6b7a"],     // bosco vicino, viola e verde-azzurro
-    teal: [INK, "#2f5a5f", "#3f7d73", "#5aa083", "#86c08f", "#b9db95"],
-    autumn: [INK, "#7c3a45", "#b9573e", "#df8a3e", "#efb65b", "#f6d98d"],
-    bark: [INK, "#4c3550", "#6d4a55", "#8f6660"],
-    grass: ["#2f5a5f", "#3f7d5f", "#5c9a63", "#80b56a", "#a9cd77", "#d3e39a"],
-    soil: ["#5e4458", "#4c3550", "#3d2b47"], wet: ["#45304e", "#3a2945", "#30223c"],
+    sky: ["#7fa3c9", "#a3bfd8", "#cdd8dc"],
+    cloud: ["#b7c0d6", "#e4e0d6", "#f6f0e0"],
+    haze: ["#a8aed2", "#bcc3dc"],
+    wood1: ["#8c93c0", "#9ea6cc"],
+    wood2: ["#55547f", "#6b6c9b"],
+    autumn: [INK, "#a54d3e", "#df8a3e", "#f2bf63"],
+    teal: [INK, "#356a66", "#58a07f", "#93c78f"],
+    bark: ["#4c3550", "#7a5458"],
+    grass: ["#3f7d5f", "#5f9c62", "#8fc06c"],
+    soil: ["#5a4155", "#45314f"], wet: "#2e2240",
     water: "#2d2f5c", glint: "#b9cfe6", mote: "#f6efd2",
     drop: ["#9cc0e3", "#d9e8f0"], heart: "#ef8a9a"
   };
   const COLORS = ["#f0d27a", "#eea0a6", "#8fcaa5", "#9cc0e3", "#b9a8de", "#efa57c", "#c9d97c"];
-  // gli sprite dei fiori: L chiaro, M medio, D ombra, C cuore, c cuore in ombra
+  // gli sprite dei fiori: L chiaro, M medio, D ombra, C cuore
   const FLOWERS = [
-    {k: "margherita", h: [18, 27], c: {L: "#f6efdc", M: "#d9d4d3", D: "#a9a7c4", C: "#f0b850", c: "#c97f3a"},
-      s: ["..L.L..", ".LLLLL.", "LLLCCLL", ".LCCcL.", "MLLccMM", ".MMMMM.", "..M.M.."]},
-    {k: "papavero", h: [20, 31], c: {L: "#f39070", M: "#d9573f", D: "#8e3f45", C: "#4c3550", c: INK},
-      s: [".L...L.", "LLL.LLL", "LLMLMLM", "MMMcMMD", ".MDcDD.", "..DDD.."]},
+    {k: "margherita", h: [18, 27], c: {L: "#f6efdc", M: "#d9d4d3", D: "#a9a7c4", C: "#f0b850"},
+      s: ["..L.L..", ".LLLLL.", "LLLCCLL", ".LCCCL.", "MLLCCMM", ".MMMMM.", "..M.M.."]},
+    {k: "papavero", h: [20, 31], c: {L: "#f39070", M: "#d9573f", D: "#8e3f45", C: INK},
+      s: [".L...L.", "LLL.LLL", "LLMLMLM", "MMMCMMD", ".MDCDD.", "..DDD.."]},
     {k: "tulipano", h: [14, 21], c: {L: "#f5b3bd", M: "#e0849a", D: "#a4567a"},
       s: ["L.L.M", "LLLMM", "LLMMD", "LMMMD", ".MMD.", "..D.."]},
-    {k: "girasole", h: [34, 48], c: {L: "#f8d673", M: "#e5a640", D: "#b4693a", C: "#7a4a3e", c: "#4c3550"},
-      s: ["...L.L...", ".LLLLLLM.", ".LLCCCMM.", "LLCCccCMM", ".LCCccCM.", "LLCcccCMM", ".MMCCCMD.", ".MMMMMMD.", "...M.D..."]},
-    {k: "cosmea", h: [20, 28], c: {L: "#f8c6dc", M: "#e293bb", D: "#a75f8f", C: "#f0b850", c: "#c97f3a"},
-      s: [".L...L.", "LLL.LMM", ".LLcMM.", "..cCc..", ".MMcDD.", "MMD.DDD", ".D...D."]},
+    {k: "girasole", h: [34, 48], c: {L: "#f8d673", M: "#e5a640", D: "#b4693a", C: "#6d4a4a"},
+      s: ["...L.L...", ".LLLLLLM.", ".LLCCCMM.", "LLCCCCCMM", ".LCCCCCM.", "LLCCCCCMM", ".MMCCCMD.", ".MMMMMMD.", "...M.D..."]},
+    {k: "cosmea", h: [20, 28], c: {L: "#f8c6dc", M: "#e293bb", D: "#a75f8f", C: "#f0b850"},
+      s: [".L...L.", "LLL.LMM", ".LLCMM.", "..CCC..", ".MMCDD.", "MMD.DDD", ".D...D."]},
     {k: "lavanda", h: [20, 30], c: {L: "#c1b3ea", M: "#9585cc", D: "#625a98"}, spike: true},
     {k: "campanula", h: [16, 23], c: {L: "#b0c6f0", M: "#8199d8", D: "#56609e"}, bells: true},
     {k: "alberello", h: [24, 34], tree: true}
@@ -48,11 +52,9 @@
   const BODY = ["..AAAAAAAAAAA..", "AABBBBBBBBBBBAA", "ABBBBBBBBBBBBBA", "ABBBBBBBBBBBBBA",
                 "ABBBBBBBABBBABA", "ABBBBBBBBAAABBA", "ABBBBBBBBBBBBBA", "ABAAAAABAAAAABA"];
   const LEGS = [1, 4, 7, 13];
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const dith = (x, y, f) => f * 16 > BAYER[(y & 3) * 4 + (x & 3)] + .5;
 
   let S = 3, W = 0, H = 0, G = 0, WL = 0, t = 0, dt = .016, raf = 0, last = 0, par = 0;
-  let wet = [], tuft = [], plants = [], drops = [], bits = [], clouds = [], flies = [], motes = [], pals = [];
+  let wet = [], plants = [], drops = [], bits = [], clouds = [], flies = [], motes = [], pals = [];
   const ptr = {x: -99, y: -99, in: false, down: false, pour: 0};
   let held = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -60,216 +62,190 @@
   const seeded = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let r = Math.imul(s ^ s >>> 15, 1 | s); r = r + Math.imul(r ^ r >>> 7, 61 | r) ^ r; return ((r ^ r >>> 14) >>> 0) / 4294967296; };
   const px = (g, x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
 
-  // ---------- alberi a grappoli (luce dall'alto a sinistra, ombra in basso a destra) ----------
+  // ---------- alberi a grappoli: luce dall'alto a sinistra, ombra in basso a destra ----------
   function clusterTree(g, x, base, trunkH, rx, ry, ramp, seed, grow = 1) {
     const R = seeded(seed), cy = base - trunkH;
-    // tronco con radici, chiaro sul lato sinistro
     const tw = Math.max(1, Math.round((rx > 9 ? 3 : 2) * grow));
-    for (let y = cy; y <= base; y++) for (let i = 0; i < tw; i++) px(g, x - (tw >> 1) + i, y, P.bark[i === 0 ? 3 : i === tw - 1 ? 1 : 2]);
-    if (grow > .6) { px(g, x - tw, base, P.bark[2]); px(g, x + tw - (tw >> 1), base, P.bark[1]); px(g, x - tw - 1, base, P.bark[1]); }
+    g.fillStyle = P.bark[1]; g.fillRect(x - (tw >> 1), cy, tw, trunkH + 1);
+    g.fillStyle = P.bark[0]; g.fillRect(x - (tw >> 1) + tw - 1, cy, 1, trunkH + 1);
+    if (grow > .6) { px(g, x - tw, base, P.bark[1]); px(g, x + tw - (tw >> 1), base, P.bark[0]); }
     if (rx * grow < 1.5) return;
     rx *= grow; ry *= grow;
-    // tanti piccoli grappoli dentro l'ellisse della chioma, disegnati dal basso verso l'alto
-    const n = Math.max(3, Math.round(rx * ry / 7)), cl = [];
+    const n = Math.max(3, Math.round(rx * ry / 8)), cl = [];
     for (let i = 0; i < n; i++) {
       const a = R() * Math.PI * 2, d = Math.sqrt(R());
       cl.push({x: x + Math.cos(a) * d * (rx - 2), y: cy + Math.sin(a) * d * (ry - 2), r: 2.5 + R() * Math.min(3, rx / 3)});
     }
-    cl.sort((p, q) => q.y - p.y);
+    cl.sort((p, q) => q.y - p.y);   // dal basso verso l'alto: i grappoli alti coprono quelli sotto
     for (const c of cl) {
-      const lx = (c.x - x) / rx, ly = (c.y - cy) / ry, L = -(lx * .55 + ly * .85);
-      const band = Math.max(1, Math.min(ramp.length - 2, Math.round(2.4 + L * 1.6)));
+      const L = -((c.x - x) / rx * .55 + (c.y - cy) / ry * .85);
+      const band = Math.max(1, Math.min(3, Math.round(2 + L * 1.3)));
       const r = c.r, ri = Math.ceil(r);
       for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) {
         if (dx * dx + dy * dy > r * r) continue;
         const k = (dx * .55 + dy * .85) / r;
-        let bnd = band;
-        if (k > .5) bnd = band - 1; else if (k < -.45 && band >= 2) bnd = band + 1;
-        px(g, Math.round(c.x + dx), Math.round(c.y + dy), ramp[Math.max(1, bnd)]);
+        px(g, Math.round(c.x + dx), Math.round(c.y + dy), ramp[Math.max(1, Math.min(3, k > .5 ? band - 1 : k < -.45 ? band + 1 : band))]);
       }
-    }
-    // dettagli: qualche buco scuro e qualche foglia accesa
-    for (let i = 0; i < n / 2; i++) {
-      const c = cl[R() * cl.length | 0];
-      px(g, Math.round(c.x + (R() - .5) * c.r), Math.round(c.y + (R() - .2) * c.r), R() < .5 ? ramp[1] : ramp[ramp.length - 1]);
     }
   }
 
-  // ---------- gli strati fermi, ridisegnati solo quando cambia la misura ----------
+  // ---------- gli strati fermi, disegnati una volta per misura ----------
   function paintLayers() {
-    // cielo a bande con retinatura ordinata
+    // cielo: tre bande piatte
     skyC.width = W; skyC.height = H;
-    const img = skyG.createImageData(W, H), d = img.data, hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-    const sky = P.sky.map(hex);
-    for (let y = 0; y < H; y++) {
-      const f = Math.min(.999, y / WL) * (sky.length - 1), i = f | 0, fr = f - i;
-      for (let x = 0; x < W; x++) {
-        const c = dith(x, y, fr) ? sky[Math.min(i + 1, sky.length - 1)] : sky[i], o = (y * W + x) * 4;
-        d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
-      }
-    }
-    skyG.putImageData(img, 0, 0);
+    const cuts = [0, Math.round(WL * .42), Math.round(WL * .72), H];
+    for (let i = 0; i < 3; i++) { skyG.fillStyle = P.sky[i]; skyG.fillRect(0, cuts[i], W, cuts[i + 1] - cuts[i]); }
 
-    // lontano: colline nella foschia e il Vesuvio (il Somma a sinistra, il cono a destra)
+    // lontano: colline e il Vesuvio, due toni (in luce a sinistra, in ombra a destra)
     const M = 8; farC.width = W + M * 2; farC.height = H;
-    for (let x = 0; x < W + M * 2; x++) {
-      const hy = Math.round(G - H * .2 - H * .035 * Math.sin(x / 29 + 1) - H * .02 * Math.sin(x / 11));
-      farG.fillStyle = P.haze[2]; farG.fillRect(x, hy, 1, H - hy);
+    farG.fillStyle = P.haze[1];
+    for (let x = 0; x < farC.width; x++) {
+      const hy = Math.round(G - H * .2 - H * .03 * Math.sin(x / 29 + 1));
+      farG.fillRect(x, hy, 1, H - hy);
     }
-    // il Vesuvio: il cono a destra con la cima tronca, il Somma più basso e frastagliato a sinistra;
-    // versante sinistro in luce, destro in ombra, qualche canalone, la base che si perde nella foschia
-    const vx = Math.round(W * .7) + M, vb = Math.round(G - H * .17), vh = H * .2, vw = W * .2;
-    const top = [];
+    const vx = Math.round(W * .7) + M, vb = Math.round(G - H * .17), vh = H * .2, vw = W * .2, top = {};
     for (let x = -Math.round(vw * 1.5); x <= vw; x++) {
       const cone = vh * (1 - Math.abs((x - vw * .1) / (vw * .9)) ** 1.35);
-      const somma = vh * .78 * (1 - Math.abs((x + vw * .55) / (vw * .95)) ** 1.7) + Math.sin(x * .9) * .8;
+      const somma = vh * .78 * (1 - Math.abs((x + vw * .55) / (vw * .95)) ** 1.7);
       let y = Math.max(cone, somma);
       if (Math.abs(x - vw * .1) < vw * .09) y = Math.min(y, vh * .93);      // la cima tronca
       top[x] = Math.round(vb - Math.max(0, y));
     }
-    const R = seeded(7);
     for (let x = -Math.round(vw * 1.5); x <= vw; x++) {
-      const X = vx + x, ty = top[x], slope = (top[x + 1] ?? ty) - (top[x - 1] ?? ty);
-      const g0 = 3 + (R() * 3 | 0), gully = R() < .1 ? g0 + 2 + (R() * vh * .4 | 0) : 0;
-      for (let y = ty; y < vb + 4; y++) {
-        const depth = (y - ty) / Math.max(1, vb - ty);
-        let c = slope > 0 ? P.haze[2] : slope < 0 ? P.haze[0] : P.haze[1];       // luce a sinistra, ombra a destra
-        if (y - ty > g0 && y - ty < gully && (y + X) % 3) c = P.haze[0];
-        if (dith(X, y, Math.min(1, depth * 1.4 - .3))) c = P.haze[2];             // la base sfuma nella foschia
-        px(farG, X, y, c);
-      }
-      px(farG, X, ty, "#c9cfe2");
+      const slope = (top[x + 1] ?? top[x]) - (top[x - 1] ?? top[x]);
+      farG.fillStyle = slope >= 0 ? P.haze[1] : P.haze[0];
+      farG.fillRect(vx + x, top[x], 1, vb + 2 - top[x]);
     }
-    // boschi: due fasce di sagome a grappoli, la più lontana quasi colore del cielo
-    const woods = (g, c, w, top, var_, colors, seed, step) => {
-      c.width = W + w * 2; c.height = H; const R = seeded(seed);
-      g.fillStyle = colors[0]; g.fillRect(0, top + var_, c.width, H);
-      for (let x = -4; x < c.width + 4; x += step + (R() * step | 0)) {
-        const r = 3 + R() * (step * .8), y = top + R() * var_;
-        g.fillStyle = colors[0]; g.fillRect(Math.round(x), Math.round(y), 1, H);
-        for (let k = 0; k < 4; k++) {
-          const cx = x + (R() - .5) * r * 1.4, cy = y - R() * r * 1.4, rr = r * (.6 + R() * .4);
-          for (let dy = -Math.ceil(rr); dy <= rr; dy++) for (let dx = -Math.ceil(rr); dx <= rr; dx++) {
-            if (dx * dx + dy * dy > rr * rr) continue;
-            const lit = dx * .5 + dy * .85 < -rr * .45;
-            px(g, Math.round(cx + dx), Math.round(cy + dy), lit ? colors[2] : colors[colors.length > 3 && dy > rr * .3 ? 3 : 1]);
+
+    // boschi: due sagome piatte a grappoli, accese solo sul bordo in alto (come le foreste lontane dei giochi a strati)
+    const woods = (g, c, m, top, colors, seed, step) => {
+      c.width = W + m * 2; c.height = H; const R = seeded(seed), cw = c.width, sky = new Int16Array(cw).fill(H);
+      for (let x = -4; x < cw + 4; x += step + (R() * step | 0)) {
+        const r = 3 + R() * (step * .8), y = top + R() * 6;
+        for (let k = 0; k < 3; k++) {
+          const cx = x + (R() - .5) * r * 1.4, cy = y - R() * r * 1.2, rr = r * (.6 + R() * .4);
+          for (let dx = -Math.ceil(rr); dx <= rr; dx++) {
+            const X = Math.round(cx + dx); if (X < 0 || X >= cw) continue;
+            sky[X] = Math.min(sky[X], Math.round(cy - Math.sqrt(Math.max(0, rr * rr - dx * dx))));
           }
         }
       }
+      for (let X = 0; X < cw; X++) {
+        const y = Math.min(sky[X], Math.round(top + 6));
+        g.fillStyle = colors[0]; g.fillRect(X, y, 1, H - y);
+        const lit = X > 0 && sky[X - 1] > sky[X] ? 2 : 1;         // il bordo che guarda a sinistra prende più luce
+        g.fillStyle = colors[1]; g.fillRect(X, y, 1, lit);
+      }
     };
-    woods(wood1G, wood1C, 8, G - H * .19, 6, P.wood1, 11, 5);
-    woods(wood2G, wood2C, 14, G - H * .1, 6, P.wood2, 23, 6);
+    woods(wood1G, wood1C, 8, G - H * .19, P.wood1, 11, 5);
+    woods(wood2G, wood2C, 14, G - H * .1, P.wood2, 23, 6);
 
-    // alberi grandi che fanno da cornice, sulla riva, uno d'autunno e uno verde-azzurro
+    // due alberi grandi a far da cornice (uno solo per lato)
     treeC.width = W; treeC.height = H;
-    // su schermi stretti alberi più bassi e uno in meno, perché non diventino lecca-lecca
-    const narrow = W < 170, rA = Math.max(11, Math.min(17, W * .09)), rB = Math.max(10, Math.min(14, W * .075));
+    const rA = Math.max(11, Math.min(17, W * .09)), rB = Math.max(10, Math.min(14, W * .075));
     clusterTree(treeG, 9, G, Math.round(Math.min(H * .3, rA * 2.3)), rA, Math.min(15, rA * .9), P.autumn, 5);
     clusterTree(treeG, W - 12, G, Math.round(Math.min(H * .26, rB * 2.2)), rB, Math.min(13, rB * .9), P.teal, 9);
-    if (!narrow) clusterTree(treeG, W - 30, G, Math.round(H * .17), 9, 8, P.autumn, 13);
+
+    // riva: erba in tre toni, terra in due
+    bankC.width = W; bankC.height = WL - G + 4;
+    const R = seeded(3);
+    bankG.fillStyle = P.soil[0]; bankG.fillRect(0, 4, W, 3);
+    bankG.fillStyle = P.soil[1]; bankG.fillRect(0, 7, W, bankC.height - 7);
+    for (let x = 0; x < W; x++) {
+      const h = 1 + (R() * 3 | 0);
+      for (let i = 0; i < h; i++) px(bankG, x, 3 - i, P.grass[Math.min(2, i + (x % 3 === 0 ? 1 : 0))]);
+      px(bankG, x, 4, P.grass[0]);
+    }
   }
 
-  // nuvole: cumuli a grappoli, base piatta, ombra lavanda sotto
+  // nuvole: cumuli a grappoli, base piatta, tre toni
   function cloudSprite(seed) {
-    const R = seeded(seed), w = 26 + (R() * 22 | 0), h = 14, [c, g] = layer();
-    c.width = w + 8; c.height = h + 4;
-    const cl = [];
+    const R = seeded(seed), w = 26 + (R() * 22 | 0), h = 14, [c, g] = layer(w + 8, h + 4), cl = [];
     for (let i = 0; i < w / 4; i++) cl.push({x: 4 + R() * w, y: h - 3 - R() * (h - 6) * Math.sin(Math.PI * i / (w / 4)), r: 3 + R() * 4});
     cl.sort((p, q) => q.y - p.y);
     for (const k of cl) for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
       if (dx * dx + dy * dy > k.r * k.r) continue;
-      const Y = Math.round(k.y + dy); if (Y > h) continue;    // base piatta
-      const sh = (dx * .4 + dy * .9) / k.r, hgt = Y / h;
-      const band = hgt > .85 ? 0 : hgt > .65 ? 1 : sh > .4 ? 2 : sh < -.5 ? 4 : 3;
-      px(g, Math.round(k.x + dx), Y, P.cloud[band]);
+      const Y = Math.round(k.y + dy); if (Y > h) continue;
+      const sh = (dx * .4 + dy * .9) / k.r;
+      px(g, Math.round(k.x + dx), Y, P.cloud[Y / h > .8 ? 0 : sh < -.45 ? 2 : 1]);
     }
     return c;
   }
 
   function resize() {
-    const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect();
     S = Math.max(3, Math.round(r.width / 240));
     const oW = W;
     W = Math.ceil(r.width / S); H = Math.ceil(r.height / S); G = Math.round(H * .66); WL = G + 6;
-    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = false;
+    // la tela dello schermo alla densità normale: per i pixel grossi non serve di più
+    cv.width = Math.round(r.width); cv.height = Math.round(r.height); ctx.imageSmoothingEnabled = false;
     buf.width = W; buf.height = H; b.imageSmoothingEnabled = false;
-    if (W !== oW) {
-      wet = Array.from({length: W}, (_, x) => wet[x] || 0);
-      tuft = Array.from({length: W}, (_, x) => tuft[x] ?? (Math.random() * 4 | 0));
-    }
+    reflC.width = W; reflC.height = WL;
+    if (W !== oW) wet = Array.from({length: W}, (_, x) => wet[x] || 0);
     paintLayers();
     pals.forEach(p => { p.fx = Math.min(W - 8, Math.max(8, p.fx)); if (p.mode !== "held") p.fy = G; });
     plants = plants.filter(p => p.x < W - 2);
   }
 
   // ---------- la scena, un fotogramma ----------
-  function drawSky() {
+  function drawScene() {
     b.drawImage(skyC, 0, 0);
     for (const c of clouds) {
       c.x += c.v * dt; if (c.x > W + 4) { c.x = -c.img.width - 4; c.y = rnd(4, H * .25) | 0; }
-      b.drawImage(c.img, Math.round(c.x - par * 1), c.y);
+      b.drawImage(c.img, Math.round(c.x - par), c.y);
     }
     b.drawImage(farC, Math.round(-8 - par * 2), 0);
     b.drawImage(wood1C, Math.round(-8 - par * 4), 0);
-    // raggi di luce in diagonale, che respirano piano
-    b.save(); b.globalCompositeOperation = "lighter"; b.fillStyle = "#3a3324";
-    for (let i = 0; i < 3; i++) {
-      b.globalAlpha = (calm ? .5 : .35 + .25 * Math.sin(t * .4 + i * 2)) * .45;
-      const x0 = W * (.18 + i * .27);
-      b.beginPath(); b.moveTo(x0, 0); b.lineTo(x0 + 8 + i * 3, 0); b.lineTo(x0 + 8 + i * 3 + H * .55, G); b.lineTo(x0 + H * .55, G); b.fill();
+    b.save(); b.globalCompositeOperation = "lighter"; b.fillStyle = "#3a3324";   // due raggi di luce, tenui
+    for (let i = 0; i < 2; i++) {
+      b.globalAlpha = calm ? .2 : .14 + .1 * Math.sin(t * .4 + i * 2);
+      const x0 = W * (.25 + i * .35);
+      b.beginPath(); b.moveTo(x0, 0); b.lineTo(x0 + 9, 0); b.lineTo(x0 + 9 + H * .55, G); b.lineTo(x0 + H * .55, G); b.fill();
     }
     b.restore();
     b.drawImage(wood2C, Math.round(-14 - par * 6), 0);
     b.drawImage(treeC, 0, 0);
   }
-
-  // riva: erba fitta a più toni sopra, terra viola-bruna sul fronte, più scura dove è bagnata
   function drawBank() {
-    const D = WL - G - 1;
-    for (let x = 0; x < W; x++) {
-      let m = 0; for (let k = -3; k <= 3; k++) m += (wet[x + k] || 0) * (4 - Math.abs(k)); m /= 16;
-      for (let y = G + 1; y < WL; y++) {
-        const k = y - G - 1, isWet = dith(x, y, Math.min(1, m * 1.3));
-        px(b, x, y, (isWet ? P.wet : P.soil)[Math.min(2, k * 3 / D | 0)]);
+    b.drawImage(bankC, 0, G - 3);
+    // la terra bagnata: tre gradini di scuro, a strisce intere (pochi rettangoli, non pixel per pixel)
+    b.fillStyle = P.wet;
+    let x0 = 0, lv0 = 0;
+    for (let x = 0; x <= W; x++) {
+      let lv = 0;
+      if (x < W) { let m = 0; for (let k = -3; k <= 3; k++) m += (wet[x + k] || 0) * (4 - Math.abs(k)); m /= 16; lv = m > .6 ? 3 : m > .3 ? 2 : m > .08 ? 1 : 0; }
+      if (lv !== lv0 || x === W) {
+        if (lv0) { b.globalAlpha = lv0 * .18; b.fillRect(x0, G + 1, x - x0, WL - G - 1); }
+        x0 = x; lv0 = lv;
       }
-      if ((x * 7) % 13 === 0) px(b, x, WL - 1 - (x % 3), P.soil[0]);              // sassolini
-      if ((x * 11) % 17 === 0) { px(b, x, G + 1, P.grass[1]); px(b, x, G + 2, P.grass[0]); }   // erba che ricade sul bordo
-      const h = 1 + tuft[x] + Math.round(Math.min(1, m * 1.4) * 3);
-      const sway = calm ? 0 : Math.round(Math.sin(t * 1.4 + x * .3) * (h > 3 ? 1 : 0));
-      for (let i = 0; i < h; i++) px(b, x + (i === h - 1 ? sway : 0), G - i, P.grass[Math.min(5, i + 1 + (x % 4 === 0 ? 1 : 0))]);
-      px(b, x, G, P.grass[x % 3 ? 2 : 1]);
-      if ((x * 31) % 47 === 0) px(b, x + sway, G - h, ["#f6efdc", "#eea0a6", "#f0d27a"][x % 3]);   // fiorellini nell'erba
-    }
-  }
-
-  // lo stagno: la scena capovolta, con increspature che crescono verso il basso, velata d'indaco
-  function drawWater() {
-    for (let i = 0; i < H - WL; i++) {
-      const src = WL - 1 - Math.round(i * 1.15);
-      if (src < 0) break;
-      const ox = calm ? 0 : Math.round(Math.sin(t * 1.3 + i * .55) * (.4 + i / (H - WL) * 1.6));
-      b.drawImage(buf, 0, src, W, 1, ox, WL + i, W, 1);
-    }
-    b.globalAlpha = .5; b.fillStyle = P.water; b.fillRect(0, WL, W, H - WL); b.globalAlpha = 1;
-    b.fillStyle = INK; b.fillRect(0, WL, W, 1);
-    // luccichii orizzontali che scorrono
-    for (let k = 0; k < W / 9; k++) {
-      const y = WL + 2 + (k * 7 % (H - WL - 3)), len = 2 + k % 4;
-      const x = Math.round((k * 37 + t * (3 + k % 3) * (k % 2 ? 1 : -1)) % (W + 10) + W + 10) % (W + 10) - 5;
-      b.globalAlpha = .35 + .3 * Math.sin(t * 2 + k); b.fillStyle = P.glint; b.fillRect(x, y, len, 1);
     }
     b.globalAlpha = 1;
   }
-
-  // granelli di polline che salgono piano e brillano
-  function drawMotes() {
-    while (motes.length < W / 12) motes.push({x: rnd(0, W), y: rnd(G * .3, G), v: rnd(1, 3), ph: rnd(0, 6)});
+  // lo stagno: la scena capovolta una volta sola in un'altra tela, poi stesa a strisce increspate
+  function drawWater() {
+    reflG.setTransform(1, 0, 0, -1, 0, WL); reflG.drawImage(buf, 0, 0, W, WL, 0, 0, W, WL); reflG.setTransform(1, 0, 0, 1, 0, 0);
+    const n = H - WL;
+    for (let i = 0; i < n; i += 2) {
+      const src = Math.min(WL - 2, Math.round(i * 1.15));
+      const ox = calm ? 0 : Math.round(Math.sin(t * 1.3 + i * .5) * (.4 + i / n * 1.6));
+      b.drawImage(reflC, 0, src, W, 2, ox, WL + i, W, 2);
+    }
+    b.globalAlpha = .5; b.fillStyle = P.water; b.fillRect(0, WL, W, n); b.globalAlpha = 1;
+    b.fillStyle = INK; b.fillRect(0, WL, W, 1);
+    b.fillStyle = P.glint;
+    for (let k = 0; k < W / 24; k++) {
+      const y = WL + 3 + (k * 7 % (n - 4)), x = ((k * 53 + t * (3 + k % 3) * (k % 2 ? 1 : -1)) % (W + 10) + W + 10) % (W + 10) - 5;
+      b.globalAlpha = .3 + .25 * Math.sin(t * 2 + k); b.fillRect(Math.round(x), y, 3, 1);
+    }
+    b.globalAlpha = 1;
+  }
+  function drawMotes() { // pochi granelli di polline che salgono e brillano
+    while (motes.length < 6) motes.push({x: rnd(0, W), y: rnd(G * .3, G), v: rnd(1, 3), ph: rnd(0, 6)});
+    b.fillStyle = P.mote;
     for (const m of motes) {
       m.y -= m.v * dt; m.x += Math.sin(t * .8 + m.ph) * dt * 2;
-      if (m.y < G * .2) { m.y = G - rnd(0, 6); m.x = rnd(0, W); }
-      const a = .4 + .6 * Math.max(0, Math.sin(t * 1.7 + m.ph));
-      b.globalAlpha = a; px(b, Math.round(m.x), Math.round(m.y), P.mote);
+      if (m.y < G * .25) { m.y = G - rnd(0, 6); m.x = rnd(0, W); }
+      b.globalAlpha = .3 + .7 * Math.max(0, Math.sin(t * 1.7 + m.ph)); b.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
     }
     b.globalAlpha = 1;
   }
@@ -290,115 +266,119 @@
       if (d.y >= G - 1) {
         const x = Math.round(d.x);
         for (let k = -2; k <= 2; k++) if (wet[x + k] !== undefined) wet[x + k] = Math.min(1.4, wet[x + k] + (k ? .006 : .014));
-        if (Math.random() < .35) bits.push({x: d.x, y: G - 1, vx: rnd(-14, 14), vy: rnd(-30, -10), life: .3});
+        if (Math.random() < .3) bits.push({x: d.x, y: G - 1, vx: rnd(-14, 14), vy: rnd(-30, -10), life: .3});
         drops.splice(i, 1); continue;
       }
       b.fillStyle = P.drop[d.big ? 0 : 1]; b.fillRect(Math.round(d.x), Math.round(d.y), 1, d.big ? 2 : 1);
     }
+    b.fillStyle = P.drop[1];
     for (let i = bits.length - 1; i >= 0; i--) {
       const s = bits[i];
       s.life -= dt; s.vy += 200 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.life <= 0) { bits.splice(i, 1); continue; }
-      px(b, Math.round(s.x), Math.round(s.y), P.drop[1]);
+      b.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
     }
     for (let x = 0; x < W; x++) wet[x] *= 1 - .035 * dt;   // la terra si asciuga piano (metà in circa 20 secondi)
   }
 
-  // ---------- piante ----------
-  const treeZone = x => x < 24 || x > W - (W < 170 ? 24 : 40);      // sotto gli alberi grandi non nasce niente
+  // ---------- piante: ognuna è un'immagine pronta, ridisegnata solo quando cresce ----------
+  const treeZone = x => x < 24 || x > W - 24;
   function sprout() {
-    if (plants.length > W / 6) return;
+    if (plants.length > W / 7) return;
     for (let tries = 0; tries < 3; tries++) {
       const x = 3 + (Math.random() * (W - 6) | 0);
       if (wet[x] < .55 || Math.random() > dt * 4 || treeZone(x)) continue;
       const f = Math.random() < .08 ? FLOWERS[7] : pick(FLOWERS.slice(0, 7));
       if (plants.some(p => Math.abs(p.x - x) < (f.tree || p.f.tree ? 14 : 6))) continue;
       const hmax = Math.round(rnd(f.h[0], f.h[1])), leaves = [];
-      for (let y = 3; y < hmax - 5; y += 3 + (Math.random() * 3 | 0)) leaves.push({y, side: leaves.length % 2 ? 1 : -1, big: Math.random() < .5});
-      plants.push({x, f, hmax, g: 0, leaves, ph: rnd(0, 6), bloom: 0, seed: Math.random() * 1e9 | 0});
+      for (let y = 3; y < hmax - 5; y += 4 + (Math.random() * 3 | 0)) leaves.push({y, side: leaves.length % 2 ? 1 : -1});
+      const [c, g] = layer(f.tree ? 24 : 15, hmax + 14);
+      plants.push({x, f, hmax, g: 0, leaves, bloom: 0, seed: Math.random() * 1e9 | 0, cv: c, cx: g, key: ""});
       return;
     }
   }
+  function renderPlant(p) {
+    const g = p.cx, ox = p.cv.width >> 1, base = p.cv.height - 1;
+    g.clearRect(0, 0, p.cv.width, p.cv.height);
+    if (p.f.tree) { clusterTree(g, ox, base, Math.round(p.hmax * .55 * Math.max(.2, p.g)), 8, 7, P.teal, p.seed, Math.max(.05, p.g)); return; }
+    const h = Math.max(1, Math.round(p.hmax * Math.min(1, p.g / .85))), SG = P.grass;
+    if (h < 4) { g.fillStyle = SG[1]; g.fillRect(ox, base - h + 1, 1, h); px(g, ox - 1, base - h, SG[2]); px(g, ox + 1, base - h, SG[1]); return; }
+    g.fillStyle = SG[0]; g.fillRect(ox, base - h + 1, 1, h);
+    for (const l of p.leaves) {
+      if (l.y > h - 3) continue;
+      const s = l.side, y = base - l.y;
+      px(g, ox + s, y, SG[1]); px(g, ox + s * 2, y - 1, SG[2]); px(g, ox + s * 2, y, SG[0]);
+    }
+    const x = ox, y = base - h, f = p.f, c = f.c, o = p.g < 1 ? 0 : p.bloom;
+    if (p.g < .85) return;
+    if (o < .35) { px(g, x, y, SG[1]); px(g, x, y - 1, c.M); if (o > .15) px(g, x, y - 2, c.L); return; }   // bocciolo
+    if (f.spike) { const n = o < .7 ? 4 : 7; for (let k = 0; k < n; k++) px(g, x + (k % 2 ? 1 : -1), y - k, k % 3 === 0 ? c.D : c.M); px(g, x, y - n, c.L); return; }
+    if (f.bells) {
+      px(g, x + 1, y, SG[1]); px(g, x + 2, y + 1, SG[1]);
+      for (let k = 0; k < (o < .7 ? 2 : 3); k++) { const bx = x + 1 + k * 2, by = y + 2 + k; px(g, bx, by, c.L); px(g, bx - 1, by + 1, c.M); px(g, bx, by + 1, c.M); px(g, bx + 1, by + 1, c.D); }
+      return;
+    }
+    const s = f.s, half = o < .7, rows = half ? s.slice(1, -1) : s, w = s[0].length, sx = x - (w >> 1), sy = y - rows.length + (half ? 0 : 1);
+    rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== "." && !(half && (i === 0 || i === w - 1))) px(g, sx + i, sy + j, c[ch]); }));
+  }
   function drawPlants() {
-    const SG = P.grass;
     for (const p of plants) {
       const m = Math.min(1, wet[p.x] * 1.6);
       if (p.g < 1) p.g = Math.min(1, p.g + dt * (p.f.tree ? .03 : .055) * m);
       else p.bloom = Math.min(1, p.bloom + dt * .5 * Math.max(.3, m));
-      if (p.f.tree) { // l'alberello: un piccolo albero a grappoli che cresce con l'acqua
-        clusterTree(b, p.x, G, Math.round(p.hmax * .55 * Math.max(.2, p.g)), 8, 7, P.teal, p.seed, Math.max(.05, p.g));
-        continue;
-      }
-      const h = Math.max(1, Math.round(p.hmax * Math.min(1, p.g / .85)));
-      const sway = i => calm ? 0 : Math.round(Math.sin(t * 1.1 + p.ph) * 1.6 * (i / p.hmax) ** 2);
-      if (h < 4) { // germoglio
-        px(b, p.x, G, SG[1]); for (let i = 1; i < h; i++) px(b, p.x, G - i, SG[2]);
-        px(b, p.x - 1, G - h, SG[4]); px(b, p.x + 1, G - h, SG[3]); px(b, p.x - 2, G - h + 1, SG[3]);
-        continue;
-      }
-      for (let i = 0; i < h; i++) { px(b, p.x + sway(i), G - i, SG[1]); if (i % 3 === 1) px(b, p.x + sway(i), G - i, SG[2]); }
-      for (const l of p.leaves) { // foglie a due toni, chiare sopra
-        if (l.y > h - 3) continue;
-        const sx = p.x + sway(l.y), s = l.side, y = G - l.y;
-        px(b, sx + s, y, SG[2]); px(b, sx + s * 2, y - 1, SG[3]); px(b, sx + s * 2, y, SG[1]);
-        if (l.big) { px(b, sx + s * 3, y - 1, SG[4]); px(b, sx + s * 3, y - 2, SG[3]); px(b, sx + s, y - 1, SG[3]); }
-      }
-      const tx = p.x + sway(h), ty = G - h;
-      if (p.g >= .85) flowerHead(p, tx, ty);
+      // si ridisegna solo quando cambia qualcosa che si vede
+      const key = p.f.tree ? Math.round(p.g * 12) : Math.round(p.hmax * Math.min(1, p.g / .85)) + "|" + (p.g < .85 ? 0 : p.g < 1 ? 1 : p.bloom < .35 ? (p.bloom > .15 ? 2 : 1) : p.bloom < .7 ? 3 : 4);
+      if (key !== p.key) { p.key = key; renderPlant(p); }
+      b.drawImage(p.cv, p.x - (p.cv.width >> 1), G - p.cv.height + 1);
     }
-  }
-  function flowerHead(p, x, y) {
-    const f = p.f, c = f.c, o = p.g < 1 ? 0 : p.bloom;
-    if (o < .35) { // bocciolo chiuso con la punta del colore
-      px(b, x, y, P.grass[2]); px(b, x - 1, y, P.grass[1]); px(b, x + 1, y, P.grass[3]);
-      px(b, x, y - 1, c.M); px(b, x, y - 2, o > .15 ? c.L : P.grass[3]); if (o > .15) px(b, x - 1, y - 1, c.D);
-      return;
-    }
-    if (f.spike) { // lavanda: spiga di chicchi lungo la cima
-      const n = o < .7 ? 4 : 7;
-      for (let k = 0; k < n; k++) { px(b, x + (k % 2 ? 1 : -1), y - k, k % 3 === 0 ? c.D : c.M); if (k % 2) px(b, x, y - k, c.L); }
-      px(b, x, y - n, c.L); return;
-    }
-    if (f.bells) { // campanula: la punta si incurva e ne pendono le campanelle
-      px(b, x + 1, y, P.grass[2]); px(b, x + 2, y + 1, P.grass[2]); px(b, x + 3, y + 1, P.grass[1]);
-      const n = o < .7 ? 2 : 3;
-      for (let k = 0; k < n; k++) { const bx = x + 1 + k * 2, by = y + 2 + k; px(b, bx, by, c.L); px(b, bx - 1, by + 1, c.L); px(b, bx, by + 1, c.M); px(b, bx + 1, by + 1, c.D); px(b, bx - 1, by + 2, c.M); px(b, bx + 1, by + 2, c.D); }
-      return;
-    }
-    const s = f.s, half = o < .7;   // a metà fioritura si vede solo il cuore dello sprite
-    const rows = half ? s.slice(1, -1) : s, w = s[0].length, ox = x - (w >> 1), oy = y - rows.length + (half ? 0 : 1);
-    rows.forEach((r, j) => [...r].forEach((ch, i) => {
-      if (ch === "." || (half && (i === 0 || i === w - 1))) return;
-      px(b, ox + i, oy + j, c[ch]);
-    }));
   }
 
   // ---------- farfalle: arrivano quando ci sono fiori aperti ----------
   function drawFlies() {
     const open = plants.filter(p => p.bloom > .6 && !p.f.tree);
-    if (flies.length < Math.min(4, open.length >> 1) && Math.random() < dt * .3)
-      flies.push({x: Math.random() < .5 ? -4 : W + 4, y: rnd(G * .4, G * .8), c: pick(["#f6efdc", "#f0d27a", "#eea0a6", "#9cc0e3"]), to: null, wait: 0, ph: rnd(0, 6)});
+    if (flies.length < Math.min(3, open.length >> 1) && Math.random() < dt * .3)
+      flies.push({x: Math.random() < .5 ? -4 : W + 4, y: rnd(G * .4, G * .8), c: pick(["#f6efdc", "#f0d27a", "#eea0a6"]), to: null, wait: 0, ph: rnd(0, 6)});
     for (const f of flies) {
       if (!f.to || (f.wait -= dt) < -rnd(3, 6)) { f.to = pick(open) || null; f.wait = rnd(1.5, 3); }
       const tx = f.to ? f.to.x : W / 2, ty = f.to ? G - f.to.hmax - 5 : G * .5;
       f.x += (tx - f.x) * dt * .8 + Math.sin(t * 3 + f.ph) * dt * 8;
       f.y += (ty - f.y) * dt * .8 + Math.cos(t * 4 + f.ph) * dt * 10;
       const x = Math.round(f.x), y = Math.round(f.y), up = Math.sin(t * 18 + f.ph) > 0;
-      px(b, x, y, INK);
-      b.fillStyle = f.c; b.fillRect(x - 1, y - (up ? 1 : 0), 1, 1); b.fillRect(x + 1, y - (up ? 1 : 0), 1, 1);
-      if (up) { b.fillRect(x - 1, y - 2, 1, 1); b.fillRect(x + 1, y - 2, 1, 1); }
+      b.fillStyle = f.c; b.fillRect(x - 1, y - (up ? 1 : 0), 3, 1); b.fillStyle = INK; b.fillRect(x, y, 1, 1);
     }
   }
 
-  // ---------- gli animaletti ----------
+  // ---------- gli animaletti: sprite già pronti per colore, taglia e posa ----------
+  const sprites = new Map();
+  function sprite(color, u, lift, eyes, legs) {
+    const key = [color, u, lift, eyes, legs].join("|");
+    let s = sprites.get(key);
+    if (s) return s;
+    const [c, g] = layer(15 * u, 10 * u);
+    BODY.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === ".") return;
+      if (y === 4 && (x === 8 || x === 12) && eyes !== "open") ch = "B";
+      g.fillStyle = ch === "A" ? INK : color; g.fillRect(x * u, (y + 1 - lift) * u, u, u);
+    }));
+    if (eyes === "closed") { g.fillStyle = INK; g.fillRect(7 * u, (5 - lift) * u, 2 * u, u); g.fillRect(12 * u, (5 - lift) * u, 2 * u, u); }
+    if (legs) { g.fillStyle = INK; for (const lx of LEGS) g.fillRect(lx * u, (9 - lift) * u, u, (1 + lift) * u); }
+    // la copia scura per il riflesso nello stagno, preparata ora: niente filtri durante il gioco
+    const [d, dg] = layer(c.width, c.height);
+    dg.drawImage(c, 0, 0); dg.globalCompositeOperation = "source-atop"; dg.globalAlpha = .55; dg.fillStyle = P.water; dg.fillRect(0, 0, d.width, d.height);
+    s = {img: c, dark: d};
+    sprites.set(key, s);
+    return s;
+  }
   function newPal(color, k) {
-    return {color, k, fx: rnd(30, W - 44), fy: G, dir: Math.random() < .5 ? 1 : -1, mode: "idle", timer: rnd(.5, 2),
+    return {color, k, fx: rnd(30, W - 30), fy: G, dir: Math.random() < .5 ? 1 : -1, mode: "idle", timer: rnd(.5, 2),
             tx: 0, step: 0, blink: rnd(2, 5), ang: 0, va: 0, leg: 0, vl: 0, st: 1, vs: 0, sq: 0, vy: 0, vx: 0,
             shake: 0, heart: 0, px: 0, pvx: 0, svx: 0};
   }
-  const unit = p => Math.max(2, Math.round(S * p.k));   // un pixel dello sprite, in px dello schermo, intero
+  const unit = p => Math.max(2, Math.round(S * p.k));
 
   function think(p) {
+    p.blink -= dt; if (p.blink < -.12) p.blink = rnd(2.5, 5.5);
+    p.sq += -p.sq * 9 * dt; p.shake = Math.max(0, p.shake - dt); p.heart = Math.max(0, p.heart - dt);
     if (p.mode === "held") return heldPhysics(p);
     if (p.mode === "fall") {
       p.vy += 900 * dt; p.fy += p.vy * dt; p.fx = Math.min(W - 8, Math.max(8, p.fx + p.vx * dt));
@@ -408,6 +388,7 @@
       return;
     }
     p.ang *= 1 - 10 * dt; p.st += (1 - p.st) * 10 * dt; p.leg *= 1 - 10 * dt;
+    if (Math.abs(p.ang) < .002) p.ang = 0; if (Math.abs(p.st - 1) < .002) p.st = 1;
     p.timer -= dt;
     if (p.mode === "walk") {
       const d = p.tx - p.fx; p.dir = Math.sign(d) || p.dir;
@@ -431,53 +412,31 @@
     p.vl += ((p.ang * .7 - p.leg) * 70 - p.vl * 5) * dt; p.leg += p.vl * dt;
     p.vs += ((1.07 - p.st) * 180 - p.vs * 9) * dt; p.st += p.vs * dt;
   }
-
   function drawPal(p, mirror) {
-    const u = unit(p);
-    if (!mirror) {
-      p.blink -= dt; if (p.blink < -.12) p.blink = rnd(2.5, 5.5);
-      p.sq += -p.sq * 9 * dt; p.shake = Math.max(0, p.shake - dt); p.heart = Math.max(0, p.heart - dt);
-    }
-    const hang = p.mode === "held" || p.mode === "fall";
+    const u = unit(p), hang = p.mode === "held" || p.mode === "fall";
     const lift = hang ? 0 : (p.mode === "walk" ? (p.step * 5 | 0) % 2 : ((t * .36 + p.k) % 1 > .55 ? 1 : 0));
-    const legLen = hang ? 3 : 1 + lift;
+    const eyes = p.mode === "held" || p.mode === "smell" ? "closed" : p.blink < 0 ? "shut" : "open";
+    const sp = sprite(p.color, u, lift, eyes, !hang);
     const shx = p.shake > 0 ? Math.round(Math.sin(t * 60) * u * .6) : 0;
     ctx.save();
-    if (mirror) { // riflesso nello stagno: capovolto attorno al pelo dell'acqua
-      ctx.beginPath(); ctx.rect(0, WL * S, W * S, (H - WL) * S); ctx.clip();
-      ctx.translate(0, 2 * WL * S); ctx.scale(1, -1);
-      ctx.globalAlpha = .45; ctx.filter = "brightness(.62) saturate(.7)";
+    if (mirror) { ctx.translate(0, 2 * WL * S); ctx.scale(1, -1); ctx.globalAlpha = .8; }   // capovolto attorno al pelo dell'acqua
+    ctx.translate(Math.round(p.fx * S - 7.5 * u + shx), Math.round(p.fy * S - 9 * u));
+    if (p.ang || p.st !== 1 || p.sq > .01) {
+      const pvx = (p.dir > 0 ? 8 : 7) * u;
+      ctx.translate(pvx, 0); ctx.rotate(p.ang); ctx.scale(1, p.st); ctx.translate(-pvx, 0);
+      ctx.translate(7.5 * u, 9 * u); ctx.scale(1 + p.sq * .25, 1 - p.sq * .25); ctx.translate(-7.5 * u, -9 * u);
     }
-    ctx.translate(p.fx * S - 7.5 * u + shx, p.fy * S - 9 * u);
-    const pvx = (p.dir > 0 ? 8 : 7) * u;
-    ctx.translate(pvx, 0); ctx.rotate(p.ang); ctx.scale(1, p.st); ctx.translate(-pvx, 0);
-    ctx.translate(7.5 * u, 9 * u); ctx.scale(1 + p.sq * .25, 1 - p.sq * .25); ctx.translate(-7.5 * u, -9 * u);
     if (p.dir < 0) { ctx.translate(15 * u, 0); ctx.scale(-1, 1); }
-    const by = -lift, closed = p.mode === "held" || p.mode === "smell", blink = p.blink < 0;
-    BODY.forEach((row, y) => {
-      for (let x = 0; x < 15; x++) {
-        let ch = row[x];
-        if (ch === ".") continue;
-        if (y === 4 && (x === 8 || x === 12) && (closed || blink)) ch = "B";
-        ctx.fillStyle = ch === "A" ? INK : p.color;
-        ctx.fillRect(x * u, (y + by) * u, u + .5, u + .5);
-      }
-    });
-    // un filo di luce in alto a sinistra e ombra in basso, come negli alberi
-    ctx.globalAlpha *= .22; ctx.fillStyle = "#ffffff"; ctx.fillRect(2 * u, (1 + by) * u, 6 * u, u);
-    ctx.fillStyle = INK; ctx.fillRect(1 * u, (6 + by) * u, 13 * u, u); ctx.globalAlpha /= .22;
-    if (closed) { ctx.fillStyle = INK; ctx.fillRect(7 * u, (4 + by) * u, 2 * u, u); ctx.fillRect(12 * u, (4 + by) * u, 2 * u, u); }
-    for (const lx of LEGS) {
-      ctx.save(); ctx.translate((lx + .5) * u, (8 + by) * u); if (legLen === 3) ctx.rotate(p.leg);
-      ctx.fillStyle = INK; ctx.fillRect(-.5 * u, 0, u, legLen * u); ctx.restore();
+    ctx.drawImage(mirror ? sp.dark : sp.img, 0, -u);
+    if (hang) { // le zampe penzolano, ognuna per conto suo
+      ctx.fillStyle = INK;
+      for (const lx of LEGS) { ctx.save(); ctx.translate((lx + .5) * u, 8 * u); ctx.rotate(p.leg); ctx.fillRect(-.5 * u, 0, u, 3 * u); ctx.restore(); }
     }
     ctx.restore();
     if (p.heart > 0 && !mirror) { // cuoricino che sale
       const hy = p.fy * S - 9 * u - (1.2 - p.heart) * 14 * S - 6 * S, hx = p.fx * S - 2.5 * S;
-      ctx.globalAlpha = Math.min(1, p.heart * 2);
-      [".#.#.", "#####", "#####", ".###.", "..#.."].forEach((r, y) => [...r].forEach((c, x) => {
-        if (c !== "#") return; ctx.fillStyle = y < 2 && x < 2 ? "#f8c6d0" : P.heart; ctx.fillRect(hx + x * S, hy + y * S, S, S);
-      }));
+      ctx.globalAlpha = Math.min(1, p.heart * 2); ctx.fillStyle = P.heart;
+      [".#.#.", "#####", "#####", ".###.", "..#.."].forEach((r, y) => [...r].forEach((c, x) => c === "#" && ctx.fillRect(hx + x * S, hy + y * S, S, S)));
       ctx.globalAlpha = 1;
     }
   }
@@ -488,30 +447,24 @@
     }
   }
 
-  // ---------- l'annaffiatoio (il cursore): latta verde-azzurra, la punta del beccuccio è il cursore ----------
+  // ---------- l'annaffiatoio (il cursore), anche lui un'immagine pronta ----------
   const CAN = [
-    "....######........",
-    "...#......#.......",
-    "..#........#......",
-    "############....##",
-    "#hhhhhhhhhh#...#w#",
-    "#cchhcccccc#..#c#.",
-    "#chcccccccd#.#c#..",
-    "#cccccccccd##c#...",
-    "#ccccccccccdc#....",
-    "#cccccccccd####...",
-    "#dddddddddd#......",
-    "############......"];
+    "....######........", "...#......#.......", "..#........#......", "############....##",
+    "#hhhhhhhhhh#...#h#", "#cccccccccc#..#c#.", "#cccccccccd#.#c#..", "#cccccccccd##c#...",
+    "#ccccccccccdc#....", "#cccccccccd####...", "#dddddddddd#......", "############......"];
+  let canImg = null, canS = 0;
   function drawCan() {
     if (!ptr.in || held) return;
     const hover = !ptr.down && palAt(ptr.x, ptr.y);
     cv.style.cursor = hover ? "grab" : "none";
     if (hover) return;
-    const s = Math.max(2, S - 1), tilt = -.2 + ptr.pour * .75;
-    const col = {"#": INK, h: "#b4dccd", c: "#6faaa2", d: "#3f7470", w: "#dcefe6"};
-    ctx.save(); ctx.translate(ptr.x, ptr.y); ctx.rotate(tilt); ctx.translate(-16.5 * s, -3.5 * s);
-    CAN.forEach((r, y) => [...r].forEach((c, x) => { if (c !== ".") { ctx.fillStyle = col[c]; ctx.fillRect(x * s, y * s, s + .4, s + .4); } }));
-    ctx.restore();
+    const s = Math.max(2, S - 1);
+    if (canS !== s) {
+      canS = s; const [c, g] = layer(18 * s, 12 * s), col = {"#": INK, h: "#b4dccd", c: "#6faaa2", d: "#3f7470"};
+      CAN.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== ".") { g.fillStyle = col[ch]; g.fillRect(x * s, y * s, s, s); } }));
+      canImg = c;
+    }
+    ctx.save(); ctx.translate(ptr.x, ptr.y); ctx.rotate(-.2 + ptr.pour * .75); ctx.drawImage(canImg, -16.5 * s, -3.5 * s); ctx.restore();
   }
 
   // ---------- il ciclo ----------
@@ -519,11 +472,12 @@
     dt = Math.min(.05, (now - (last || now)) / 1000); last = now; t += dt;
     const target = ptr.in && !calm ? (ptr.x / (W * S) - .5) * 2 : 0;
     par += (target - par) * Math.min(1, dt * 2.5);           // gli strati lontani seguono piano il mouse
-    drawSky(); pour(); sprout(); drawPlants(); drawBank(); drawFlies(); drawMotes(); drawDrops();
-    drawWater();
+    drawScene(); pour(); sprout(); drawPlants(); drawBank(); drawFlies(); drawMotes(); drawDrops(); drawWater();
     ctx.drawImage(buf, 0, 0, W * S, H * S);
     pals.forEach(think);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, WL * S, W * S, (H - WL) * S); ctx.clip();
     pals.forEach(p => { if (p.mode !== "held") drawPal(p, true); });
+    ctx.restore();
     [...pals].sort((a, c) => (a === held) - (c === held)).forEach(p => drawPal(p, false));
     drawCan();
     raf = requestAnimationFrame(frame);
@@ -556,10 +510,10 @@
       resize();
       if (!ready) {
         ready = true;
-        clouds = [3, 17, 29, 41].map((s, i) => ({img: cloudSprite(s), x: W * i / 4 + rnd(-10, 10), y: rnd(4, H * .25) | 0, v: rnd(1, 2.4)}));
+        clouds = [3, 17, 29].map((s, i) => ({img: cloudSprite(s), x: W * i / 3 + rnd(-10, 10), y: rnd(4, H * .25) | 0, v: rnd(1, 2.4)}));
         pals = [newPal(COLORS[0], 1), ...COLORS.slice(1).sort(() => Math.random() - .5).slice(0, 3).map(c => newPal(c, rnd(.67, 1.34)))];
         // qualche piantina già nata, per non partire da un prato vuoto
-        for (let i = 0; i < 4; i++) { const x = rnd(30, W - 46) | 0; for (let k = -3; k <= 3; k++) if (x + k < W) wet[x + k] = .9; }
+        for (let i = 0; i < 4; i++) { const x = rnd(30, W - 30) | 0; for (let k = -3; k <= 3; k++) if (x + k < W) wet[x + k] = .9; }
         for (let i = 0; i < 60; i++) { dt = .1; sprout(); }
         plants.forEach(p => { p.g = Math.random() < .5 ? 1 : rnd(.3, .8); p.bloom = p.g === 1 ? 1 : 0; });
       }

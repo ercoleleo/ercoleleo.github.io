@@ -97,7 +97,9 @@
   } else {
     let t0 = 0;
     const loop = (t) => {
-      if (t - t0 > 1000 / SPEED) { t0 = t; worlds.forEach(w => { w.step(); w.draw(); }); }
+      // fermo mentre il gioco è aperto: è coperto, e il tempo di calcolo serve al gioco
+      const paused = document.getElementById("prato")?.open;
+      if (!paused && t - t0 > 1000 / SPEED) { t0 = t; worlds.forEach(w => { w.step(); w.draw(); }); }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
