@@ -36,7 +36,7 @@
 // il gioco si carica solo la prima volta che lo apri
 document.getElementById("apri-prato").addEventListener("click", () => {
   if (window.Prato) return Prato.open();
-  const s = document.createElement("script"); s.src = "game.js?v=5"; s.onload = () => Prato.open(); document.body.append(s);
+  const s = document.createElement("script"); s.src = "game.js?v=6"; s.onload = () => Prato.open(); document.body.append(s);
 });
 </script>
 <script src="life.js?v=5"></script>
