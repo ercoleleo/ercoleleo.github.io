@@ -607,25 +607,32 @@
       const free = pals.filter(p => !p.say && !(p.wait > 0) && (p.mode === "idle" || p.mode === "smell" || p.mode === "walk"));
       if (free.length) { const text = pick(list); pick(free).say = {text, t: 0, life: 1.2 + text.length * .055 + 2.2}; }
     }
-    const fs = Math.max(12, Math.round(S * 3.4));
+    const fs = Math.max(11, Math.round(S * 3));
     ctx.font = `700 ${fs}px ui-monospace,"Cascadia Mono",Consolas,monospace`; ctx.textBaseline = "top";
+    const box = (bx, by, w2, h2, line) => { ctx.fillStyle = INK; ctx.fillRect(bx - line, by - line, w2 + line * 2, h2 + line * 2); ctx.fillStyle = E.nuvole.light; ctx.fillRect(bx, by, w2, h2); };
     for (const p of pals) {
       if (!p.say) continue;
       const q = p.say; q.t += dt;
       if (q.t > q.life || p.mode === "held" || p.mode === "fall") { p.say = null; continue; }
       const shown = calm ? q.text : q.text.slice(0, Math.max(0, Math.floor((q.t - .15) / .055)));
-      const u = unit(p), pad = Math.round(fs * .5), bw = Math.round(ctx.measureText(q.text).width) + pad * 2, bh = fs + pad * 2 - 2;
-      // sopra la testa, spostata di lato quanto basta a restare dentro il prato
-      let x = Math.round(p.fx * S - bw * .2), y = Math.round(p.fy * S - 10 * u - bh - fs * 1.6);
-      x = Math.max(6, Math.min(cv.width - bw - 6, x)); y = Math.max(6, y);
-      const pop = Math.min(1, q.t / .15, (q.life - q.t) / .2);
-      ctx.globalAlpha = pop;
-      const frameBox = (bx, by, w2, h2) => { ctx.fillStyle = INK; ctx.fillRect(bx - 4, by - 4, w2 + 8, h2 + 8); ctx.fillStyle = E.nuvole.light; ctx.fillRect(bx - 2, by - 2, w2 + 4, h2 + 4); ctx.fillStyle = INK; ctx.fillRect(bx, by, w2, h2); };
-      frameBox(x, y, bw, bh);
-      const cx = Math.round(p.fx * S), cy = Math.round(p.fy * S - 10 * u);   // due puntini verso la testa
-      frameBox(Math.round((x + bw * .2 + cx) / 2), y + bh + Math.round(fs * .35), Math.round(fs * .45), Math.round(fs * .45));
-      frameBox(Math.round(cx - fs * .1), Math.round((y + bh + cy) / 2 + fs * .45), Math.round(fs * .25), Math.round(fs * .25));
-      ctx.fillStyle = E.nuvole.light; ctx.fillText(shown, x + pad, y + pad - 1);
+      const u = unit(p), padX = Math.round(fs * .6), padY = Math.round(fs * .4);
+      const bw = Math.round(ctx.measureText(q.text).width) + padX * 2, bh = fs + padY * 2;
+      // la testa, e il fumetto in alto a destra, con un bel po' d'aria in mezzo
+      const hx = Math.round(p.fx * S + (p.dir > 0 ? 3 : -3) * u), hy = Math.round(p.fy * S - 9.5 * u);
+      const gap = Math.round(fs * 2.4);
+      let x = hx + Math.round(fs * .9), y = hy - gap - bh;
+      if (x + bw > cv.width - 6) x = hx - Math.round(fs * .9) - bw;       // a destra non c'è posto: si apre a sinistra
+      x = Math.max(6, x); y = Math.max(6, y);
+      const lift = Math.round((1 - Math.min(1, q.t / .2)) * 4), fade = Math.min(1, q.t / .2, (q.life - q.t) / .25);
+      ctx.globalAlpha = fade; y += lift;
+      ctx.fillStyle = INK; ctx.globalAlpha = fade * .35; ctx.fillRect(x + 3, y + 3, bw + 2, bh + 2); ctx.globalAlpha = fade;   // l'ombra spostata, come i bottoni della pagina
+      box(x, y, bw, bh, 2);
+      // due puntini in diagonale verso la testa
+      const ex = x < hx ? x + bw - 4 : x + 4, ey = y + bh;
+      const d1 = Math.round(fs * .5), d2 = Math.round(fs * .3);
+      box(Math.round(ex + (hx - ex) * .35 - d1 / 2), Math.round(ey + (hy - ey) * .35 - d1 / 2), d1, d1, 2);
+      box(Math.round(ex + (hx - ex) * .72 - d2 / 2), Math.round(ey + (hy - ey) * .72 - d2 / 2), d2, d2, 1);
+      ctx.fillStyle = INK; ctx.fillText(shown, x + padX, y + padY);
       ctx.globalAlpha = 1;
     }
   }

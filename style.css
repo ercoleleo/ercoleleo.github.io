@@ -122,14 +122,15 @@ html.playing .meadow-bar.on{opacity:1}
 
 /* i pensieri degli animaletti: una nuvoletta come una finestra di dialogo da gioco a pixel */
 .pal{position:relative}
-.think{position:absolute;z-index:7;left:55%;bottom:calc(100% + 2px);padding:6px 10px 7px;background:#000;color:#fff;border:2px solid #fff;box-shadow:0 0 0 2px #000,3px 3px 0 2px rgb(0 0 0/.16);
-  font:700 13px/1.2 ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;letter-spacing:.02em;white-space:nowrap;-webkit-font-smoothing:none;
-  pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .2s steps(3),transform .2s steps(3)}
+.think{position:absolute;z-index:7;left:78%;bottom:calc(100% + 16px);padding:5px 9px 6px;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:3px;box-shadow:3px 3px 0 var(--line);
+  font:700 12px/1.25 ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;letter-spacing:.02em;white-space:nowrap;
+  pointer-events:none;opacity:0;transform:translateY(5px);transition:opacity .25s steps(3),transform .25s steps(3)}
 .think .txt{display:inline-block}
-.think i{position:absolute;background:#000;border:2px solid #fff;box-shadow:0 0 0 2px #000}
-.think .d1{width:9px;height:9px;left:4px;bottom:-15px}
-.think .d2{width:5px;height:5px;left:-5px;bottom:-25px}
-.think.left{left:auto;right:55%}.think.left .d1{left:auto;right:4px}.think.left .d2{left:auto;right:-5px}
+/* due puntini in diagonale, dal fumetto giù verso la testa */
+.think i{position:absolute;background:var(--bg);border:2px solid var(--ink)}
+.think .d1{width:8px;height:8px;left:3px;bottom:-14px}
+.think .d2{width:5px;height:5px;left:-7px;bottom:-23px;border-width:1.5px}
+.think.left{left:auto;right:78%}.think.left .d1{left:auto;right:3px}.think.left .d2{left:auto;right:-7px}
 .think.on{opacity:1;transform:none}
 
 /* mentre si gioca: la scheda si allarga, la mappa si fa piccola accanto al nome, il prato prende tutta la riga */
